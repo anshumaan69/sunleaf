@@ -1,8 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 
+/* ─────────────────────────────────────────────────────────────
+   TYPES
+───────────────────────────────────────────────────────────── */
 interface Property {
   id: string;
   name: string;
@@ -18,1067 +21,1320 @@ interface Property {
   solar: string;
 }
 
+/* ─────────────────────────────────────────────────────────────
+   ROYAL SVG CREST
+───────────────────────────────────────────────────────────── */
+function RoyalCrest({ size = 72 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 80 80"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      {/* Outer rings */}
+      <circle cx="40" cy="40" r="38" stroke="#C9A96E" strokeWidth="0.6" opacity="0.25" />
+      <circle cx="40" cy="40" r="34" stroke="#C9A96E" strokeWidth="0.4" opacity="0.18" />
+      {/* Crown shape */}
+      <path
+        d="M18 52 L18 36 L28 44 L40 24 L52 44 L62 36 L62 52 Z"
+        stroke="#C9A96E"
+        strokeWidth="1.4"
+        fill="none"
+        strokeLinejoin="round"
+      />
+      {/* Crown base */}
+      <rect x="16" y="52" width="48" height="5" rx="0.5" stroke="#C9A96E" strokeWidth="1.2" fill="none" />
+      {/* Jewels */}
+      <circle cx="40" cy="24" r="2.5" fill="#C9A96E" opacity="0.9" />
+      <circle cx="28" cy="44" r="1.8" fill="#C9A96E" opacity="0.8" />
+      <circle cx="52" cy="44" r="1.8" fill="#C9A96E" opacity="0.8" />
+      <circle cx="18" cy="36" r="1.4" fill="#C9A96E" opacity="0.6" />
+      <circle cx="62" cy="36" r="1.4" fill="#C9A96E" opacity="0.6" />
+      {/* Base flourish */}
+      <path
+        d="M22 57 L27 66 L40 63 L53 66 L58 57"
+        stroke="#C9A96E"
+        strokeWidth="0.9"
+        fill="none"
+        opacity="0.55"
+      />
+      {/* Corner ornaments */}
+      <path d="M5 5 Q10 2 14 7"  stroke="#C9A96E" strokeWidth="0.8" fill="none" opacity="0.4" />
+      <path d="M75 5 Q70 2 66 7" stroke="#C9A96E" strokeWidth="0.8" fill="none" opacity="0.4" />
+      <path d="M5 75 Q10 78 14 73" stroke="#C9A96E" strokeWidth="0.8" fill="none" opacity="0.4" />
+      <path d="M75 75 Q70 78 66 73" stroke="#C9A96E" strokeWidth="0.8" fill="none" opacity="0.4" />
+    </svg>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────
+   GOLD ORNAMENTAL DIVIDER
+───────────────────────────────────────────────────────────── */
+function GoldDivider({ className = "" }: { className?: string }) {
+  return (
+    <div className={`flex items-center gap-3 ${className}`}>
+      <div className="flex-1 h-px" style={{ background: "linear-gradient(to right, transparent, rgba(201,169,110,0.6))" }} />
+      <span style={{ color: "#C9A96E", fontSize: "0.6rem", opacity: 0.75 }}>✦</span>
+      <div className="flex-1 h-px" style={{ background: "linear-gradient(to left, transparent, rgba(201,169,110,0.6))" }} />
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────
+   MAIN PAGE
+───────────────────────────────────────────────────────────── */
 export default function Home() {
-  // Theme & layout states
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
-  const [activeFaqIndex, setActiveFaqIndex] = useState<number | null>(null);
+  const [splashVisible,   setSplashVisible]   = useState(true);
+  const [splashExiting,   setSplashExiting]   = useState(false);
+  const [heroRevealed,    setHeroRevealed]    = useState(false);
+  const [isDarkMode,      setIsDarkMode]      = useState(false);
+  const [mobileMenuOpen,  setMobileMenuOpen]  = useState(false);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
-  const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
-  const [clientName, setClientName] = useState<string>("");
-  const [isLoaded, setIsLoaded] = useState<boolean>(false);
-
-  // Stats count-up state
-  const [stats, setStats] = useState({ patrons: 0, capital: 0, years: 0, retention: 0 });
-  const [statsAnimated, setStatsAnimated] = useState(false);
-
-  // Parallax scroll position
-  const [scrollY, setScrollY] = useState(0);
-
-  // Custom cursor & motion preferences
+  const [activeFaqIndex,  setActiveFaqIndex]  = useState<number | null>(null);
+  const [isSubmitted,     setIsSubmitted]     = useState(false);
+  const [clientName,      setClientName]      = useState("");
+  const [scrollY,         setScrollY]         = useState(0);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-  const cursorDotRef = useRef<HTMLDivElement>(null);
-  const cursorRingRef = useRef<HTMLDivElement>(null);
+  const [stats, setStats] = useState({ community: 0, keys: 0, awards: 0, satisfaction: 0 });
+  const [statsAnimated, setStatsAnimated] = useState(false);
+  const heroRef = useRef<HTMLElement>(null);
 
-  // Detect visual loaded states, scroll positions, and user preferences
+  /* ── Dismiss Splash ────────────────────────────────────── */
+  const dismissSplash = useCallback(() => {
+    if (splashExiting) return;
+    setSplashExiting(true);
+    setTimeout(() => {
+      setSplashVisible(false);
+      setHeroRevealed(true);
+    }, 1300);
+  }, [splashExiting]);
+
+  /* ── Init ─────────────────────────────────────────────── */
   useEffect(() => {
-    setIsLoaded(true);
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setPrefersReducedMotion(mq.matches);
 
-    // Check system preferences
-    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setPrefersReducedMotion(motionQuery.matches);
-    const motionHandler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
-    motionQuery.addEventListener("change", motionHandler);
+    // Restore theme
+    const saved = localStorage.getItem("sunleaf-theme");
+    if (saved === "dark") {
+      setIsDarkMode(true);
+      document.documentElement.classList.add("dark");
+    }
 
-    // Initial theme check
-    const isDark = document.documentElement.classList.contains("dark") || 
-      (!("theme" in localStorage) && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    setIsDarkMode(isDark);
+    // Auto-dismiss splash after 4.5 s
+    const t = setTimeout(dismissSplash, 4500);
+    return () => clearTimeout(t);
+  }, [dismissSplash]);
 
-    // Scroll listener for parallax
-    const handleScroll = () => {
-      setScrollY(window.scrollY);
-    };
-    window.addEventListener("scroll", handleScroll, { passive: true });
-
-    return () => {
-      motionQuery.removeEventListener("change", motionHandler);
-      window.removeEventListener("scroll", handleScroll);
-    };
+  /* ── Parallax scroll ──────────────────────────────────── */
+  useEffect(() => {
+    const handler = () => setScrollY(window.scrollY);
+    window.addEventListener("scroll", handler, { passive: true });
+    return () => window.removeEventListener("scroll", handler);
   }, []);
 
-  // Theme configuration
-  const toggleTheme = () => {
-    const nextDark = !isDarkMode;
-    setIsDarkMode(nextDark);
-    if (nextDark) {
-      document.documentElement.classList.add("dark");
-      document.documentElement.classList.remove("light");
-      localStorage.setItem("theme", "dark");
-    } else {
-      document.documentElement.classList.add("light");
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("theme", "light");
-    }
-  };
-
-  // Scroll Trigger reveals (IntersectionObserver)
+  /* ── Scroll-reveal observer ──────────────────────────── */
   useEffect(() => {
+    if (splashVisible) return;
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("revealed");
-          }
+          if (entry.isIntersecting) entry.target.classList.add("visible");
         });
       },
       { threshold: 0.1, rootMargin: "0px 0px -50px 0px" }
     );
+    const targets = document.querySelectorAll(".reveal, .reveal-left, .reveal-right, .line-grow");
+    targets.forEach((t) => observer.observe(t));
+    return () => targets.forEach((t) => observer.unobserve(t));
+  }, [splashVisible]);
 
-    const revealSections = document.querySelectorAll(".reveal-section");
-    revealSections.forEach((sec) => observer.observe(sec));
-
-    return () => {
-      revealSections.forEach((sec) => observer.unobserve(sec));
-    };
-  }, [isLoaded]);
-
-  // Viewport Stats counter trigger
+  /* ── Stats count-up ──────────────────────────────────── */
   useEffect(() => {
-    const statsSection = document.getElementById("stats-bar");
-    if (!statsSection || prefersReducedMotion) {
-      if (prefersReducedMotion) {
-        setStats({ patrons: 140, capital: 380, years: 16, retention: 99.2 });
-      }
+    if (splashVisible || statsAnimated) return;
+    const el = document.getElementById("stats-section");
+    if (!el) return;
+
+    if (prefersReducedMotion) {
+      setStats({ community: 130, keys: 180, awards: 37, satisfaction: 98 });
       return;
     }
 
     const observer = new IntersectionObserver(
-      (entries) => {
-        const [entry] = entries;
-        if (entry.isIntersecting && !statsAnimated) {
-          setStatsAnimated(true);
-          
-          let currentStep = 0;
-          const duration = 1800; // 1.8 seconds count
-          const steps = 60;
-          const stepTime = duration / steps;
-          
-          const timer = setInterval(() => {
-            currentStep++;
-            const progress = currentStep / steps;
-            const easeProgress = progress * (2 - progress); // Ease out
-            
-            setStats({
-              patrons: Math.round(easeProgress * 140),
-              capital: Math.round(easeProgress * 380),
-              years: Math.round(easeProgress * 16),
-              retention: parseFloat((easeProgress * 99.2).toFixed(1))
-            });
-
-            if (currentStep >= steps) {
-              clearInterval(timer);
-              setStats({ patrons: 140, capital: 380, years: 16, retention: 99.2 });
-            }
-          }, stepTime);
-        }
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setStatsAnimated(true);
+        let step = 0;
+        const STEPS = 70;
+        const tick = setInterval(() => {
+          step++;
+          const p = step / STEPS;
+          const ease = p < 0.5 ? 2 * p * p : -1 + (4 - 2 * p) * p;
+          setStats({
+            community:   Math.round(ease * 130),
+            keys:        Math.round(ease * 180),
+            awards:      Math.round(ease * 37),
+            satisfaction:Math.round(ease * 98),
+          });
+          if (step >= STEPS) {
+            clearInterval(tick);
+            setStats({ community: 130, keys: 180, awards: 37, satisfaction: 98 });
+          }
+        }, 1800 / STEPS);
       },
-      { threshold: 0.1 }
+      { threshold: 0.25 }
     );
+    observer.observe(el);
+    return () => observer.unobserve(el);
+  }, [splashVisible, statsAnimated, prefersReducedMotion]);
 
-    observer.observe(statsSection);
-    return () => observer.unobserve(statsSection);
-  }, [statsAnimated, prefersReducedMotion]);
-
-  // Custom cursor movement handler
-  useEffect(() => {
-    const dot = cursorDotRef.current;
-    const ring = cursorRingRef.current;
-    if (!dot || !ring || prefersReducedMotion) return;
-
-    const moveCursor = (e: MouseEvent) => {
-      // Use requestAnimationFrame for smooth execution
-      window.requestAnimationFrame(() => {
-        dot.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate3d(-50%, -50%, 0)`;
-        ring.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate3d(-50%, -50%, 0)`;
-      });
-    };
-
-    window.addEventListener("mousemove", moveCursor);
-
-    const handleMouseEnter = () => ring.classList.add("cursor-hover");
-    const handleMouseLeave = () => ring.classList.remove("cursor-hover");
-
-    // Dynamic attachment to target links/buttons
-    const attachListeners = () => {
-      const hoverables = document.querySelectorAll("a, button, select, input, textarea, [role='button']");
-      hoverables.forEach((item) => {
-        item.addEventListener("mouseenter", handleMouseEnter);
-        item.addEventListener("mouseleave", handleMouseLeave);
-      });
-    };
-
-    attachListeners();
-
-    return () => {
-      window.removeEventListener("mousemove", moveCursor);
-      const hoverables = document.querySelectorAll("a, button, select, input, textarea, [role='button']");
-      hoverables.forEach((item) => {
-        item.removeEventListener("mouseenter", handleMouseEnter);
-        item.removeEventListener("mouseleave", handleMouseLeave);
-      });
-    };
-  }, [prefersReducedMotion, selectedProperty, activeFaqIndex, isSubmitted]);
-
-  // Mouse Move Tilt Effect on cards
-  const handleCardMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (prefersReducedMotion) return;
-    const card = e.currentTarget;
-    const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left - rect.width / 2;
-    const y = e.clientY - rect.top - rect.height / 2;
-    
-    // Rotate maximum 6 degrees to keep it subtle
-    card.style.transform = `perspective(1000px) rotateX(${-y / rect.height * 12}deg) rotateY(${x / rect.width * 12}deg) scale(1.015)`;
+  /* ── Theme toggle ─────────────────────────────────────── */
+  const toggleTheme = () => {
+    const next = !isDarkMode;
+    setIsDarkMode(next);
+    document.documentElement.classList.toggle("dark", next);
+    document.documentElement.classList.toggle("light", !next);
+    localStorage.setItem("sunleaf-theme", next ? "dark" : "light");
   };
 
-  const handleCardMouseLeave = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (prefersReducedMotion) return;
-    const card = e.currentTarget;
-    card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale(1)`;
-  };
-
+  /* ── Data ────────────────────────────────────────────── */
   const properties: Property[] = [
     {
       id: "basalt",
       name: "The Basalt House",
       location: "Alibaug, India",
-      price: "₹28 Crores ($3.4M)",
-      specs: "4 BED / 5 BATH / 8,200 SQFT",
+      price: "₹28 Crores",
+      specs: "4 BED · 5 BATH · 8,200 SQFT",
       detail: "Built from local basalt. Designed by Studio Mumbai. Features a lap pool carved into coastal stone.",
-      image: "/basalt_house.png",
+      image: "/sunleaf_hero.png",
       coordinates: "18.6584° N, 72.8777° E",
       architect: "Studio Mumbai",
       materials: "Basalt Stone, Concrete, Teak Wood",
       microclimate: "Coastal airflow cooling, plinth flood defense",
-      solar: "North-South axial placement"
+      solar: "North-South axial placement",
     },
     {
       id: "verdigris",
       name: "The Verdigris Pavilion",
       location: "Ubud, Bali",
       price: "$2.1M USD",
-      specs: "3 BED / 4 BATH / 6,500 SQFT",
+      specs: "3 BED · 4 BATH · 6,500 SQFT",
       detail: "Designed by Kerry Hill Alumni. Features an oxidized copper roof and open living pavilions.",
-      image: "/verdigris_pavilion.png",
+      image: "/sunleaf_hero.png",
       coordinates: "8.3405° S, 115.0920° E",
       architect: "Kerry Hill Studio",
       materials: "Copper Sheet, Concrete Pilings, Ulin Timber",
       microclimate: "Natural stack ventilation, ravine wind passage",
-      solar: "East-West sun louvers"
+      solar: "East-West sun louvers",
     },
     {
       id: "monsoon",
       name: "The Monsoon Villa",
       location: "Lonavala, India",
-      price: "₹42 Crores ($5.0M)",
-      specs: "5 BED / 6 BATH / 11,400 SQFT",
+      price: "₹42 Crores",
+      specs: "5 BED · 6 BATH · 11,400 SQFT",
       detail: "Designed by Morphogenesis. Cantilevered over a ravine. Built with laterite block and board-marked concrete.",
-      image: "/monsoon_villa.png",
+      image: "/sunleaf_hero.png",
       coordinates: "18.7335° N, 73.4074° E",
       architect: "Morphogenesis Studio",
       materials: "Laterite Stone, Concrete Slab, Ironwood",
       microclimate: "Misty valley wind extraction",
-      solar: "N-SE Axis, shadow-casting concrete fins"
+      solar: "N-SE Axis, shadow-casting concrete fins",
     },
     {
       id: "ironwood",
       name: "The Ironwood Loft",
       location: "Sydney, Australia",
       price: "$6.8M AUD",
-      specs: "3 BED / 3.5 BATH / 4,800 SQFT",
-      detail: "Designed by Studio Bright. Suspended over Middle Harbour cliffs. Built from reclaimed ironwood and raw concrete.",
-      image: "/ironwood_loft.png",
+      specs: "3 BED · 3.5 BATH · 4,800 SQFT",
+      detail: "Designed by Studio Bright. Suspended over Middle Harbour cliffs. Built from reclaimed ironwood.",
+      image: "/sunleaf_hero.png",
       coordinates: "33.8055° S, 151.2425° E",
       architect: "Studio Bright",
       materials: "Reclaimed Ironwood, Concrete, Low-E Glass",
       microclimate: "Thermal mass heating, harbor breeze cooling",
-      solar: "North-facing solar glazing"
-    }
+      solar: "North-facing solar glazing",
+    },
   ];
 
   const faqs = [
-    {
-      question: "How do you verify structural integrity?",
-      answer: "We run independent thermal imaging and moisture tests before representing any property. Every foundation is checked geologically."
-    },
-    {
-      question: "Can foreigners buy in Bali?",
-      answer: "Yes. We structure long-term Leaseholds (PMA structures in Indonesia) ensuring 100% legal security."
-    },
-    {
-      question: "What is your fee structure?",
-      answer: "We charge a flat 2.5% transaction advisory fee. We do not accept developer commission."
-    },
-    {
-      question: "Do you source raw land?",
-      answer: "Yes. We locate rare land parcels and match clients with architectural studios for custom commissions."
-    },
-    {
-      question: "What is the Material Provenance Ledger?",
-      answer: "A certified document tracking the origin of stone, timber, and metal used in the building."
-    },
-    {
-      question: "How is buyer anonymity maintained?",
-      answer: "All visits, audits, and transactions are executed under NDAs through corporate holding companies."
-    }
+    { q: "How do you verify structural integrity?", a: "We run independent thermal imaging and moisture tests before representing any property. Every foundation is checked geologically by licensed structural engineers." },
+    { q: "Can foreigners acquire property in Bali?", a: "Yes. We structure long-term Leaseholds (PMA structures in Indonesia) ensuring 100% legal security for international buyers." },
+    { q: "What is your advisory fee structure?", a: "We charge a flat 2.5% transaction advisory fee. We do not accept developer commissions — our loyalty is solely to the buyer." },
+    { q: "Do you source raw land parcels?", a: "Yes. We locate rare land parcels and match clients with architectural studios for fully bespoke commissions." },
+    { q: "What is the Material Provenance Ledger?", a: "A certified document tracking the origin of every stone, timber, and metal used in the building — guaranteeing authenticity." },
+    { q: "How is buyer anonymity maintained?", a: "All visits, audits, and transactions are executed under NDAs through corporate holding companies, ensuring complete discretion." },
   ];
 
-  const handleContactSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitted(true);
-    setTimeout(() => {
-      setIsSubmitted(false);
-      setClientName("");
-    }, 6000);
-  };
+  const HERO_TITLE = "CRAFTED LEGACIES";
 
-  // Simplified title elements
-  const titleWords = ["WE", "CURATE", "LAND,", "LIGHT,", "AND", "MASS."];
+  /* ── FONTS (inline style helpers) ─────────────────────── */
+  const cinzel    = { fontFamily: "var(--font-cinzel), serif" } as React.CSSProperties;
+  const cormorant = { fontFamily: "var(--font-cormorant), serif" } as React.CSSProperties;
+  const gold      = "#C9A96E";
+  const navy      = "#0E1929";
+  const navyDeep  = "#080F1A";
 
+  /* ──────────────────────────────────────────────────────── */
   return (
-    <div className="flex flex-col min-h-screen bg-bg-primary text-text-primary transition-colors duration-400 blueprint-grid relative">
-      
-      {/* Custom Cursor elements */}
-      <div ref={cursorDotRef} className="custom-cursor" />
-      <div ref={cursorRingRef} className="custom-cursor-ring" />
+    <div style={{ background: "var(--bg-primary)", color: "var(--text-primary)" }}>
 
-      {/* 1. Header / Navigation */}
-      <header className="border-tectonic-b border-color-border-primary sticky top-0 z-50 bg-bg-primary/95 backdrop-blur-md transition-colors duration-400">
-        <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
-          <a href="#" className="flex flex-col focus:outline-none">
-            <span className="font-display font-extrabold text-2xl tracking-widest leading-none">SUNLEAF</span>
-            <span className="font-mono text-[9px] tracking-[0.25em] text-text-secondary mt-0.5 uppercase">Architectural Patrimony</span>
-          </a>
-          
-          <nav className="hidden md:flex items-center space-x-8 font-mono text-xs tracking-wider">
-            <a href="#about" className="nav-link hover:text-accent-rust focus-visible:outline-none transition-colors">Philosophy</a>
-            <a href="#properties" className="nav-link hover:text-accent-rust focus-visible:outline-none transition-colors">Estates</a>
-            <a href="#services" className="nav-link hover:text-accent-rust focus-visible:outline-none transition-colors">Services</a>
-            <a href="#faq" className="nav-link hover:text-accent-rust focus-visible:outline-none transition-colors">FAQ</a>
-            <a href="#contact" className="nav-link hover:text-accent-rust focus-visible:outline-none transition-colors">Contact</a>
-          </nav>
-
-          <div className="flex items-center space-x-4">
-            <button
-              onClick={toggleTheme}
-              className="p-2 border border-color-border-primary rounded-full hover:bg-bg-secondary focus-visible:outline-none transition-all hover:scale-105 active:scale-95"
-              aria-label="Toggle theme"
-            >
-              {isDarkMode ? (
-                <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 17.95a1 1 0 01-1.414-1.414l.707-.707a1 1 0 111.414 1.414l-.707.707zm2.122-14.142a1 1 0 111.414 1.414L7.88 5.93a1 1 0 11-1.414-1.414l.707-.707zM3 10a1 1 0 100-2H2a1 1 0 100 2h1z" clipRule="evenodd" />
-                </svg>
-              ) : (
-                <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                  <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
-                </svg>
-              )}
-            </button>
-
-            <a
-              href="#contact"
-              className="btn-tectonic border-tectonic hover:bg-border-primary hover:text-bg-primary text-[10px] tracking-widest px-4 py-2 font-mono hidden sm:inline-flex"
-            >
-              Request Entry
-            </a>
-          </div>
-        </div>
-      </header>
-
-      {/* 2. Hero Section (Staggered Text Clip Reveal) */}
-      <section className="relative min-h-[85vh] flex flex-col justify-center border-tectonic-b border-color-border-primary overflow-hidden">
-        <div className="max-w-7xl mx-auto px-6 py-16 w-full grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
-          
-          {/* Hero Content */}
-          <div className="lg:col-span-7 flex flex-col justify-center">
-            <div className="inline-flex mb-6 py-1 px-3 border border-color-border-primary self-start bg-bg-secondary font-mono text-[9px] tracking-widest uppercase">
-              // OFF-MARKET LEDGER
-            </div>
-            
-            {/* Signature Page-Load Sequence: Clip path staggered reveal */}
-            <h1 className="font-display font-extrabold text-4xl sm:text-5xl md:text-6xl lg:text-7xl tracking-tighter leading-[0.9] text-text-primary mb-8 max-w-2xl">
-              {titleWords.map((word, i) => (
-                <span key={i} className="clip-text-container mr-3 inline-block">
-                  <span 
-                    className={`clip-text-item ${isLoaded ? "revealed" : ""}`}
-                    style={{ 
-                      animationDelay: prefersReducedMotion ? "0s" : `${i * 0.08}s`
-                    }}
-                  >
-                    {word}
-                  </span>
-                </span>
-              ))}
-            </h1>
-            
-            {/* Simplified Copy Subheading */}
-            <p className="text-text-secondary text-base md:text-lg max-w-xl mb-10 leading-relaxed font-sans font-light">
-              A private advisory for architect-led residences. We represent twelve off-market estates in India, Bali, and Australia. No speculative developer catalogs. Only raw material integrity.
-            </p>
-
-            <div className="flex flex-wrap gap-4">
-              <a href="#properties" className="btn-tectonic btn-tectonic-solid">
-                Examine Ledger
-              </a>
-              <a href="#about" className="btn-tectonic">
-                Our Mandate
-              </a>
-            </div>
-          </div>
-
-          {/* Hero Image Block - With Parallax translation */}
-          <div className="lg:col-span-5 relative w-full aspect-square md:aspect-[4/3] lg:aspect-square flex items-center justify-center">
-            <div 
-              className="absolute inset-0 border-tectonic -translate-x-3 translate-y-3 z-0 bg-accent-green/10 transition-transform duration-500 hover:translate-x-0 hover:translate-y-0"
-              style={{
-                transform: (!prefersReducedMotion) ? `translate3d(${-3}px, ${3 + scrollY * 0.05}px, 0)` : undefined
-              }}
-            />
-            
-            <div className="tectonic-img-wrapper w-full h-full z-10">
-              <div 
-                className="w-full h-full relative"
+      {/* ═══════════════════════════════════════════════════
+          SPLASH SCREEN
+      ═══════════════════════════════════════════════════ */}
+      {splashVisible && (
+        <div
+          className={`splash-screen ${splashExiting ? "exiting" : ""}`}
+          onClick={dismissSplash}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sunleaf Royal Entrance"
+        >
+          {/* Starfield particles */}
+          <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+            {Array.from({ length: 40 }).map((_, i) => (
+              <div
+                key={i}
+                className="absolute rounded-full"
                 style={{
-                  transform: (!prefersReducedMotion) ? `translate3d(0, ${scrollY * 0.08}px, 0) scale(1.05)` : undefined,
-                  willChange: "transform"
+                  width:  `${Math.random() * 2 + 1}px`,
+                  height: `${Math.random() * 2 + 1}px`,
+                  background: gold,
+                  top:  `${Math.random() * 100}%`,
+                  left: `${Math.random() * 100}%`,
+                  opacity: Math.random() * 0.5 + 0.1,
+                  animation: `float ${4 + Math.random() * 6}s ease-in-out ${Math.random() * 4}s infinite`,
                 }}
-              >
-                <Image 
-                  src="/sunleaf_hero.png"
-                  alt="Brutalist concrete estate overlooking the ocean" 
-                  fill
-                  priority
-                  sizes="(max-w-720px) 100vw, 50vw"
-                  className="object-cover"
-                />
-              </div>
-              
-              <div className="absolute bottom-4 left-4 right-4 bg-bg-primary/95 border-tectonic p-4 font-mono text-[10px] space-y-2 backdrop-blur-sm z-20">
-                <div className="flex justify-between border-b border-color-border-primary pb-1">
-                  <span className="font-bold text-accent-rust">// CORE SYSTEM ID</span>
-                  <span>#SL-00</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-text-secondary">
-                  <div>ARCHITECT: <span className="text-text-primary font-semibold">Tectonic Core</span></div>
-                  <div>GPS: <span className="text-text-primary font-semibold">18.9750° N, 72.8258° E</span></div>
-                  <div>MATERIALS: <span className="text-text-primary font-semibold">Concrete, Cedar</span></div>
-                  <div>CLIMATE: <span className="text-text-primary font-semibold">Eolian wind relief</span></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* 3. Trust Stats Bar (Count-up animation on scroll in) */}
-      <section id="stats-bar" className="border-tectonic-b border-color-border-primary bg-bg-secondary/70">
-        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 font-mono text-center">
-          <div className="p-8 border-r border-color-border-primary/30 flex flex-col justify-center items-center">
-            <span className="text-xs text-text-secondary tracking-widest uppercase mb-2">// PATRONS</span>
-            <span className="text-2xl sm:text-3xl font-extrabold font-display text-accent-rust">
-              {stats.patrons}+
-            </span>
-            <span className="text-[9px] text-text-secondary tracking-wider mt-1 uppercase">Total Acquisitions</span>
-          </div>
-          <div className="p-8 border-r-0 md:border-r border-color-border-primary/30 flex flex-col justify-center items-center">
-            <span className="text-xs text-text-secondary tracking-widest uppercase mb-2">// VOLUME</span>
-            <span className="text-2xl sm:text-3xl font-extrabold font-display text-text-primary">
-              ${stats.capital}M+
-            </span>
-            <span className="text-[9px] text-text-secondary tracking-wider mt-1 uppercase">Advisory volume</span>
-          </div>
-          <div className="p-8 border-r border-color-border-primary/30 flex flex-col justify-center items-center">
-            <span className="text-xs text-text-secondary tracking-widest uppercase mb-2">// EXPERIENCE</span>
-            <span className="text-2xl sm:text-3xl font-extrabold font-display text-accent-green">
-              {stats.years} Yrs
-            </span>
-            <span className="text-[9px] text-text-secondary tracking-wider mt-1 uppercase">Active advisory</span>
-          </div>
-          <div className="p-8 flex flex-col justify-center items-center">
-            <span className="text-xs text-text-secondary tracking-widest uppercase mb-2">// RETENTION</span>
-            <span className="text-2xl sm:text-3xl font-extrabold font-display text-text-primary">
-              {stats.retention}%
-            </span>
-            <span className="text-[9px] text-text-secondary tracking-wider mt-1 uppercase">Repeat acquisition rate</span>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Philosophy Section (Scroll triggered reveal) */}
-      <section id="about" className="border-tectonic-b border-color-border-primary py-24 reveal-section reveal-container">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-            
-            <div className="lg:col-span-5 flex flex-col justify-between reveal-item">
-              <div>
-                <span className="font-mono text-xs text-accent-rust tracking-widest uppercase block mb-4">// THESIS</span>
-                <h2 className="font-display font-extrabold text-3xl sm:text-4xl md:text-5xl tracking-tight leading-none mb-8">
-                  BUILDINGS MUST BELONG TO THE SOIL.
-                </h2>
-              </div>
-              
-              <div className="border-tectonic p-6 bg-bg-primary hidden lg:block">
-                <span className="font-mono text-[10px] text-text-secondary block mb-3 uppercase tracking-wider">// Structural Audit Directives</span>
-                <p className="font-mono text-[11px] text-text-secondary leading-relaxed">
-                  We vet properties by construction method, material origin, and local climate integration. We do not list spec-built homes.
-                </p>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 flex flex-col justify-center border-tectonic-t lg:border-tectonic-t-0 lg:border-tectonic-l border-color-border-primary pt-12 lg:pt-0 lg:pl-16 reveal-item" style={{ transitionDelay: "150ms" }}>
-              <h3 className="font-mono text-xs text-text-secondary uppercase tracking-widest mb-6">// Vetting Standard</h3>
-              <p className="text-lg md:text-xl font-light text-text-primary leading-relaxed mb-8">
-                Most brokerages list structures by square feet and transaction volume. Sunleaf lists works by tectonic intent. We broker structures built from basalt stone, laterite block, rammed earth, and timber.
-              </p>
-              <blockquote className="border-l-4 border-accent-green pl-6 font-sans italic text-text-secondary text-base mb-8">
-                “Tectonic integrity is not decoration. It is the raw resolution of gravity, material sourcing, and localized thermal dynamics.”
-              </blockquote>
-              <p className="text-text-secondary text-sm leading-relaxed">
-                By restricting our focus to architect-designed homes, we ensure our clients acquire properties that appreciate both as structural real estate and cultural artifacts.
-              </p>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* 5. Featured Properties (Tilt hover effect + scroll trigger) */}
-      <section id="properties" className="border-tectonic-b border-color-border-primary py-24 bg-bg-secondary/40 reveal-section reveal-container">
-        <div className="max-w-7xl mx-auto px-6">
-          
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 reveal-item">
-            <div>
-              <span className="font-mono text-xs text-accent-green tracking-widest uppercase block mb-4">// REGISTRY</span>
-              <h2 className="font-display font-extrabold text-3xl sm:text-5xl tracking-tight leading-none">
-                THE ACTIVE LEDGER
-              </h2>
-            </div>
-            <p className="font-mono text-[11px] text-text-secondary max-w-sm mt-4 md:mt-0 leading-normal border-tectonic-t md:border-tectonic-t-0 md:border-tectonic-l border-color-border-primary pt-4 md:pt-0 md:pl-6">
-              // Four active representations. Access to structural blueprints requires an NDA.
-            </p>
-          </div>
-
-          {/* Grid Layout - 2 columns */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-            {properties.map((prop, idx) => (
-              <div 
-                key={prop.id}
-                onMouseMove={handleCardMouseMove}
-                onMouseLeave={handleCardMouseLeave}
-                className="border-tectonic bg-bg-primary flex flex-col group hover:shadow-2xl transition-all duration-300 relative tilt-card reveal-item"
-                style={{ 
-                  transitionDelay: prefersReducedMotion ? "0s" : `${idx * 150}ms`
-                }}
-              >
-                <div className="tilt-card-inner flex flex-col h-full w-full">
-                  
-                  {/* Image Wrap */}
-                  <div className="tectonic-img-wrapper aspect-[16/10] w-full border-b-3 border-color-border-primary">
-                    <Image 
-                      src={prop.image} 
-                      alt={prop.name}
-                      fill
-                      sizes="(max-w-768px) 100vw, 50vw"
-                      className="object-cover"
-                    />
-                    <div className="absolute top-4 left-4 bg-accent-rust text-bg-primary font-mono text-[9px] font-bold px-3 py-1 tracking-widest uppercase opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      Acquisition File Available
-                    </div>
-                  </div>
-
-                  {/* Content Block */}
-                  <div className="p-8 flex-1 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="font-mono text-xs text-accent-rust font-bold tracking-widest">{prop.location}</span>
-                        <span className="font-mono text-xs font-bold text-text-primary">{prop.price}</span>
-                      </div>
-
-                      <h3 className="font-display font-bold text-2xl tracking-tight mb-4 group-hover:text-accent-green transition-colors">
-                        {prop.name}
-                      </h3>
-                      
-                      <p className="text-text-secondary text-sm mb-6 leading-relaxed">
-                        {prop.detail}
-                      </p>
-                    </div>
-
-                    {/* SIGNATURE ELEMENT: Tectonic Spec Card (TSC) */}
-                    <div className="border-t border-color-border-primary/20 pt-4 mt-auto">
-                      <div className="flex items-center space-x-2 mb-3">
-                        <span className="inline-block w-2 h-2 bg-accent-green rounded-full" />
-                        <span className="font-mono text-[9px] font-bold tracking-widest text-text-secondary uppercase">
-                          Architectural Spec Stamp
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-x-6 gap-y-3 font-mono text-[10px] text-text-secondary">
-                        <div className="border-b border-color-border-primary/10 pb-1">
-                          ARCHITECT: <span className="text-text-primary font-semibold block sm:inline">{prop.architect}</span>
-                        </div>
-                        <div className="border-b border-color-border-primary/10 pb-1">
-                          GPS: <span className="text-text-primary font-semibold block sm:inline">{prop.coordinates}</span>
-                        </div>
-                        <div className="border-b border-color-border-primary/10 pb-1">
-                          MATERIALS: <span className="text-text-primary font-semibold block sm:inline">{prop.materials}</span>
-                        </div>
-                        <div className="border-b border-color-border-primary/10 pb-1">
-                          THERMAL: <span className="text-text-primary font-semibold block sm:inline">{prop.microclimate}</span>
-                        </div>
-                      </div>
-
-                      <div className="mt-6 flex justify-between items-center">
-                        <span className="font-mono text-[9px] text-text-secondary uppercase tracking-widest">
-                          Specs: {prop.specs}
-                        </span>
-                        <button 
-                          onClick={() => setSelectedProperty(prop)}
-                          className="text-xs font-mono font-bold text-accent-rust hover:underline focus:outline-none transition-transform hover:scale-105"
-                          aria-label={`View technical spec sheet for ${prop.name}`}
-                        >
-                          Request Logs →
-                        </button>
-                      </div>
-                    </div>
-
-                  </div>
-                </div>
-              </div>
+              />
             ))}
           </div>
 
-        </div>
-      </section>
+          {/* Gradient vignette */}
+          <div className="absolute inset-0 pointer-events-none" aria-hidden="true"
+            style={{ background: "radial-gradient(ellipse at 50% 40%, rgba(201,169,110,0.06) 0%, transparent 70%)" }} />
 
-      {/* 6. Services & Why Choose Us (Staggered Scroll Trigger) */}
-      <section id="services" className="border-tectonic-b border-color-border-primary py-24 reveal-section reveal-container">
-        <div className="max-w-7xl mx-auto px-6">
-          
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 mb-20 reveal-item">
-            <div className="lg:col-span-6">
-              <span className="font-mono text-xs text-accent-rust tracking-widest uppercase block mb-4">// SERVICES</span>
-              <h2 className="font-display font-extrabold text-3xl sm:text-5xl tracking-tight leading-none">
-                STRUCTURAL SERVICES
-              </h2>
-            </div>
-            <div className="lg:col-span-6 flex items-center">
-              <p className="text-text-secondary text-base leading-relaxed">
-                We manage material vetting, microclimate wind auditing, corporate acquisition structures, and RERA compliance.
-              </p>
-            </div>
-          </div>
-
-          {/* 3 Columns of Services */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-24">
-            <div className="border-tectonic p-8 bg-bg-primary hover:-translate-y-2 transition-transform duration-300 reveal-item">
-              <span className="font-mono text-xs text-accent-green font-bold block mb-4">01 // SOURCE</span>
-              <h3 className="font-display font-bold text-xl mb-4">Private Sourcing</h3>
-              <p className="text-text-secondary text-xs leading-relaxed">
-                Private procurement of land and architect-led estates. We bypass public listing databases entirely.
-              </p>
-            </div>
-            <div className="border-tectonic p-8 bg-bg-primary hover:-translate-y-2 transition-transform duration-300 reveal-item" style={{ transitionDelay: "100ms" }}>
-              <span className="font-mono text-xs text-accent-rust font-bold block mb-4">02 // ADVISE</span>
-              <h3 className="font-display font-bold text-xl mb-4">Portfolio Advisory</h3>
-              <p className="text-text-secondary text-xs leading-relaxed">
-                Portfolio structuring for family offices. We evaluate structural lifespan and resale security.
-              </p>
-            </div>
-            <div className="border-tectonic p-8 bg-bg-primary hover:-translate-y-2 transition-transform duration-300 reveal-item" style={{ transitionDelay: "200ms" }}>
-              <span className="font-mono text-xs text-text-primary font-bold block mb-4">03 // EXECUTE</span>
-              <h3 className="font-display font-bold text-xl mb-4">Transaction Handling</h3>
-              <p className="text-text-secondary text-xs leading-relaxed">
-                Full handling of foreign ownership structures, engineering audits, and local building permits.
-              </p>
-            </div>
-          </div>
-
-          {/* Why Choose Us - 4 Points Grid */}
-          <div className="border-tectonic p-8 md:p-12 bg-bg-secondary/40 reveal-item" style={{ transitionDelay: "300ms" }}>
-            <div className="mb-10 text-center">
-              <span className="font-mono text-xs text-accent-green tracking-widest uppercase block mb-3">// METHODOLOGY</span>
-              <h3 className="font-display font-bold text-2xl md:text-3xl tracking-tight">WHY PATRONS ENTRUST SUNLEAF</h3>
+          <div className="relative flex flex-col items-center gap-5 px-8 text-center">
+            {/* Floating crest */}
+            <div className="splash-crest float mb-2">
+              <RoyalCrest size={88} />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 font-sans">
-              <div className="flex gap-4">
-                <span className="font-mono text-sm text-accent-rust font-bold mt-1">A //</span>
-                <div>
-                  <h4 className="font-bold text-base mb-2">Twelve-Estate Limit</h4>
-                  <p className="text-text-secondary text-xs leading-relaxed">
-                    We limit our active files to twelve properties to ensure thorough engineering and structural audits.
-                  </p>
-                </div>
+            {/* Wordmark */}
+            <div className="splash-wordmark">
+              <div style={{ ...cinzel, color: gold, fontSize: "clamp(2.5rem, 10vw, 5rem)", fontWeight: 700, letterSpacing: "0.35em", lineHeight: 1.1 }}>
+                SUNLEAF
               </div>
-              <div className="flex gap-4">
-                <span className="font-mono text-sm text-accent-rust font-bold mt-1">B //</span>
-                <div>
-                  <h4 className="font-bold text-base mb-2">Thermal CFD Vetting</h4>
-                  <p className="text-text-secondary text-xs leading-relaxed">
-                    We run computational airflow simulations to verify passive cooling efficiency before listing.
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-4">
-                <span className="font-mono text-sm text-accent-rust font-bold mt-1">C //</span>
-                <div>
-                  <h4 className="font-bold text-base mb-2">Blueprint Protection</h4>
-                  <p className="text-text-secondary text-xs leading-relaxed">
-                    We hold legal agreements with original architects to block unauthorized structural alterations.
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-4">
-                <span className="font-mono text-sm text-accent-rust font-bold mt-1">D //</span>
-                <div>
-                  <h4 className="font-bold text-base mb-2">Provenance Audits</h4>
-                  <p className="text-text-secondary text-xs leading-relaxed">
-                    We trace wood and stone to their forest stands and quarries to guarantee build pedigree.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* 7. Testimonials (Simplified Copy + Scroll triggered reveal) */}
-      <section className="border-tectonic-b border-color-border-primary py-24 bg-bg-secondary/20 reveal-section reveal-container">
-        <div className="max-w-7xl mx-auto px-6">
-          
-          <div className="text-center mb-16 reveal-item">
-            <span className="font-mono text-xs text-accent-green tracking-widest uppercase block mb-4">// TRANSACTION REVIEWS</span>
-            <h2 className="font-display font-extrabold text-3xl sm:text-5xl tracking-tight leading-none">
-              PATRON RECORD
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="border-tectonic p-8 bg-bg-primary flex flex-col justify-between h-full reveal-item">
-              <p className="text-text-secondary text-sm italic leading-relaxed mb-8">
-                “Sunleaf reviewed the rammed earth density before we bought. They focus on engineering, not sales talk.”
-              </p>
-              <div className="border-t border-color-border-primary/20 pt-4 font-mono">
-                <h4 className="text-xs font-bold text-text-primary">Devendra K.</h4>
-                <p className="text-[10px] text-text-secondary mt-0.5 uppercase">Founder, Kalpataru Tech</p>
+              <div style={{ ...cinzel, color: gold, opacity: 0.55, fontSize: "0.55rem", letterSpacing: "0.45em", textTransform: "uppercase", marginTop: "0.5rem" }}>
+                Royal Heritage Advisory
               </div>
             </div>
 
-            <div className="border-tectonic p-8 bg-bg-primary flex flex-col justify-between h-full reveal-item" style={{ transitionDelay: "100ms" }}>
-              <p className="text-text-secondary text-sm italic leading-relaxed mb-8">
-                “They found us a villa in Bali that is a liveable sculpture. They understand architectural shadow lines.”
-              </p>
-              <div className="border-t border-color-border-primary/20 pt-4 font-mono">
-                <h4 className="text-xs font-bold text-text-primary">Ananya R.</h4>
-                <p className="text-[10px] text-text-secondary mt-0.5 uppercase">Principal Partner, ARC Partners</p>
-              </div>
-            </div>
+            {/* Gold rule */}
+            <div
+              className="splash-rule w-56 h-px"
+              style={{ background: `linear-gradient(to right, transparent, ${gold}, transparent)` }}
+            />
 
-            <div className="border-tectonic p-8 bg-bg-primary flex flex-col justify-between h-full reveal-item" style={{ transitionDelay: "200ms" }}>
-              <p className="text-text-secondary text-sm italic leading-relaxed mb-8">
-                “Their material provenance ledger verified the timber origin. They operate like structural curators.”
-              </p>
-              <div className="border-t border-color-border-primary/20 pt-4 font-mono">
-                <h4 className="text-xs font-bold text-text-primary">Julian S.</h4>
-                <p className="text-[10px] text-text-secondary mt-0.5 uppercase">Director, The Sonder Group</p>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* 8. FAQ Accordion (Click reveal, scroll animated reveal) */}
-      <section id="faq" className="border-tectonic-b border-color-border-primary py-24 reveal-section reveal-container">
-        <div className="max-w-4xl mx-auto px-6">
-          
-          <div className="text-center mb-16 reveal-item">
-            <span className="font-mono text-xs text-accent-rust tracking-widest uppercase block mb-4">// AUDIT FAQ</span>
-            <h2 className="font-display font-extrabold text-3xl sm:text-4xl tracking-tight leading-none">
-              ACQUISITION INTEL
-            </h2>
-          </div>
-
-          <div className="space-y-4 reveal-item">
-            {faqs.map((faq, index) => {
-              const isActive = activeFaqIndex === index;
-              return (
-                <div 
-                  key={index} 
-                  className={`border-tectonic bg-bg-primary accordion-item ${isActive ? "active" : ""}`}
-                >
-                  <button
-                    onClick={() => setActiveFaqIndex(isActive ? null : index)}
-                    className="w-full flex items-center justify-between p-6 text-left font-display font-bold text-base md:text-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-rust transition-colors hover:bg-bg-secondary/40"
-                    aria-expanded={isActive}
-                    aria-controls={`faq-answer-${index}`}
-                  >
-                    <span>{faq.question}</span>
-                    <svg 
-                      className={`w-5 h-5 ml-4 flex-shrink-0 text-accent-rust transform transition-transform duration-300 ${isActive ? "rotate-180" : ""}`}
-                      fill="none" 
-                      viewBox="0 0 24 24" 
-                      stroke="currentColor"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-
-                  <div 
-                    id={`faq-answer-${index}`}
-                    className="accordion-content"
-                    style={{
-                      maxHeight: isActive ? "250px" : "0px",
-                      transition: "max-height 0.4s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease",
-                      opacity: isActive ? 1 : 0
-                    }}
-                  >
-                    <div className="p-6 pt-0 border-t border-color-border-primary/10 font-sans text-sm text-text-secondary leading-relaxed">
-                      {faq.answer}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-        </div>
-      </section>
-
-      {/* 9. Contact / Booking CTA (Simplified copy) */}
-      <section id="contact" className="py-24 bg-bg-secondary/40 relative reveal-section reveal-container">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 border-tectonic bg-bg-primary p-8 md:p-16 reveal-item">
-            
-            {/* Left Block */}
-            <div className="lg:col-span-5 flex flex-col justify-between">
-              <div>
-                <span className="font-mono text-xs text-accent-rust tracking-widest uppercase block mb-4">// REGISTRY ACCESS</span>
-                <h2 className="font-display font-extrabold text-3xl sm:text-4xl md:text-5xl tracking-tighter leading-[0.9] mb-8">
-                  INITIATE AUDIT
-                </h2>
-                <p className="text-text-secondary text-sm leading-relaxed mb-8">
-                  Register below under confidentiality agreement. We will send the physical monograph and engineering files.
-                </p>
-              </div>
-
-              {/* Office Details */}
-              <div className="border-t border-color-border-primary/20 pt-8 font-mono text-[11px] text-text-secondary space-y-4">
-                <div>
-                  <span className="text-text-primary font-bold block uppercase mb-1">// MUMBAI HQ</span>
-                  Level 4, The Basalt Block, Worli, Mumbai
-                </div>
-                <div>
-                  <span className="text-text-primary font-bold block uppercase mb-1">// SECURE LINE</span>
-                  <a href="tel:+912269024800" className="hover:text-accent-rust focus-visible:outline-none text-text-primary font-bold text-sm transition-transform hover:scale-105 inline-block">
-                    +91 22 6902 4800
-                  </a>
-                </div>
-                <div>
-                  <span className="text-text-primary font-bold block uppercase mb-1">// ENVELOPE SECURE</span>
-                  communications@sunleaf.advisory
-                </div>
-              </div>
-            </div>
-
-            {/* Right Block (Contact Form) */}
-            <div className="lg:col-span-7 border-t lg:border-t-0 lg:border-l border-color-border-primary/20 pt-8 lg:pt-0 lg:pl-12">
-              {isSubmitted ? (
-                <div className="h-full flex flex-col justify-center items-center text-center p-8 border-tectonic bg-bg-secondary/20">
-                  <svg className="w-16 h-16 text-accent-green mb-6 animate-bounce" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                  </svg>
-                  <h3 className="font-display font-bold text-xl mb-2">REGISTRY INITIATED</h3>
-                  <p className="font-mono text-[10px] text-text-secondary tracking-wider uppercase mb-2">CLIENT REGISTERED: {clientName.toUpperCase()}</p>
-                  <p className="text-text-secondary text-sm max-w-sm">
-                    We will call you on your secure telephone line within 2 hours. Your structural portfolio is queued for courier dispatch.
-                  </p>
-                </div>
-              ) : (
-                <form onSubmit={handleContactSubmit} className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <label htmlFor="name" className="block font-mono text-[9px] text-text-secondary uppercase tracking-widest mb-2">
-                        01 // Patron Name *
-                      </label>
-                      <input 
-                        type="text" 
-                        id="name"
-                        required
-                        value={clientName}
-                        onChange={(e) => setClientName(e.target.value)}
-                        placeholder="Name" 
-                        className="w-full bg-bg-secondary border-tectonic px-4 py-3 font-mono text-xs text-text-primary focus:outline-none focus:bg-bg-primary transition-colors placeholder:text-text-secondary/50"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="telephone" className="block font-mono text-[9px] text-text-secondary uppercase tracking-widest mb-2">
-                        02 // Secure Telephone *
-                      </label>
-                      <input 
-                        type="tel" 
-                        id="telephone" 
-                        required
-                        placeholder="Number" 
-                        className="w-full bg-bg-secondary border-tectonic px-4 py-3 font-mono text-xs text-text-primary focus:outline-none focus:bg-bg-primary transition-colors placeholder:text-text-secondary/50"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="interest" className="block font-mono text-[9px] text-text-secondary uppercase tracking-widest mb-2">
-                      03 // Target Acquisition
-                    </label>
-                    <select 
-                      id="interest"
-                      className="w-full bg-bg-secondary border-tectonic px-4 py-3 font-mono text-xs text-text-primary focus:outline-none focus:bg-bg-primary transition-colors"
-                    >
-                      <option value="none">Undecided / Custom Sourcing</option>
-                      <option value="basalt">The Basalt House (Alibaug)</option>
-                      <option value="verdigris">The Verdigris Pavilion (Bali)</option>
-                      <option value="monsoon">The Monsoon Villa (Lonavala)</option>
-                      <option value="ironwood">The Ironwood Loft (Sydney)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label htmlFor="message" className="block font-mono text-[9px] text-text-secondary uppercase tracking-widest mb-2">
-                      04 // Architectural intent / preferences
-                    </label>
-                    <textarea 
-                      id="message" 
-                      rows={4}
-                      placeholder="Specify material requirements, locations, and structural intent..." 
-                      className="w-full bg-bg-secondary border-tectonic px-4 py-3 font-mono text-xs text-text-primary focus:outline-none focus:bg-bg-primary transition-colors placeholder:text-text-secondary/50"
-                    />
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <input 
-                      type="checkbox" 
-                      id="nda" 
-                      required 
-                      className="focus-visible:outline-none"
-                    />
-                    <label htmlFor="nda" className="font-mono text-[9px] text-text-secondary uppercase tracking-wider">
-                      I agree to submit preliminary interest under strict transaction confidentiality.
-                    </label>
-                  </div>
-
-                  <button 
-                    type="submit" 
-                    className="btn-tectonic btn-tectonic-solid w-full"
-                  >
-                    Register Advisory Access
-                  </button>
-                </form>
-              )}
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* 10. Interactive Spec Sheet Modal for TSC Detail Drawer */}
-      {selectedProperty && (
-        <div 
-          className="fixed inset-0 z-50 bg-bg-primary/80 backdrop-blur-md flex items-center justify-center p-6 transition-opacity duration-300"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-title"
-        >
-          <div className="border-tectonic bg-bg-primary w-full max-w-2xl max-h-[90vh] overflow-y-auto p-8 md:p-12 relative shadow-2xl">
-            <button
-              onClick={() => setSelectedProperty(null)}
-              className="absolute top-4 right-4 p-2 border border-color-border-primary/30 rounded-full hover:bg-bg-secondary focus-visible:outline-none transition-all hover:scale-105 active:scale-95"
-              aria-label="Close details"
-            >
-              <svg className="w-5 h-5 fill-current" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+            {/* Enter prompt */}
+            <div className="splash-enter mt-3 flex flex-col items-center gap-2">
+              <span style={{ ...cinzel, color: gold, fontSize: "0.6rem", letterSpacing: "0.35em", textTransform: "uppercase", opacity: 0.8 }}>
+                Enter the Estate
+              </span>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ color: gold }}>
+                <path d="M7 1v12M1 7l6 6 6-6" stroke={gold} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-            </button>
-
-            <div className="font-mono text-xs text-accent-rust font-bold tracking-widest mb-2">
-              {selectedProperty.location}
             </div>
-            
-            <h3 id="modal-title" className="font-display font-extrabold text-3xl tracking-tight mb-4">
-              {selectedProperty.name}
-            </h3>
-
-            <div className="border-b-3 border-color-border-primary pb-6 mb-6">
-              <span className="font-mono text-sm font-bold text-text-primary block mb-1">PRICE: {selectedProperty.price}</span>
-              <span className="font-mono text-xs text-text-secondary block">SYSTEM REGISTER: {selectedProperty.specs}</span>
-            </div>
-
-            <div className="space-y-6">
-              <div>
-                <h4 className="font-mono text-[10px] text-text-secondary uppercase tracking-widest mb-2">// TECHNICAL SPECIFICATION</h4>
-                <table className="w-full font-mono text-xs text-text-secondary text-left border-collapse">
-                  <tbody>
-                    <tr className="border-b border-color-border-primary/10">
-                      <th className="py-2 font-bold text-text-primary uppercase w-1/3">Architect:</th>
-                      <td className="py-2">{selectedProperty.architect}</td>
-                    </tr>
-                    <tr className="border-b border-color-border-primary/10">
-                      <th className="py-2 font-bold text-text-primary uppercase">GPS Location:</th>
-                      <td className="py-2">{selectedProperty.coordinates}</td>
-                    </tr>
-                    <tr className="border-b border-color-border-primary/10">
-                      <th className="py-2 font-bold text-text-primary uppercase">Tectonic Fabric:</th>
-                      <td className="py-2">{selectedProperty.materials}</td>
-                    </tr>
-                    <tr className="border-b border-color-border-primary/10">
-                      <th className="py-2 font-bold text-text-primary uppercase">Microclimate:</th>
-                      <td className="py-2">{selectedProperty.microclimate}</td>
-                    </tr>
-                    <tr className="border-b border-color-border-primary/10">
-                      <th className="py-2 font-bold text-text-primary uppercase">Solar Geometry:</th>
-                      <td className="py-2">{selectedProperty.solar}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <div>
-                <h4 className="font-mono text-[10px] text-text-secondary uppercase tracking-widest mb-2">// DETAILED ARCHITECTURAL NARRATIVE</h4>
-                <p className="text-sm text-text-secondary leading-relaxed font-sans">
-                  {selectedProperty.detail} This residence serves as an example of localized sustainable design, prioritizing raw textures, seismic-stabilized plinths, and natural cooling cycles that merge indoor and outdoor spaces.
-                </p>
-              </div>
-
-              <div className="pt-4 flex flex-col sm:flex-row gap-4">
-                <a 
-                  href="#contact" 
-                  onClick={() => setSelectedProperty(null)}
-                  className="btn-tectonic btn-tectonic-solid flex-1 text-center"
-                >
-                  Request Technical Logbook
-                </a>
-                <button 
-                  onClick={() => setSelectedProperty(null)} 
-                  className="btn-tectonic flex-1 text-center"
-                >
-                  Dismiss Ledger
-                </button>
-              </div>
-            </div>
-
           </div>
         </div>
       )}
 
-      {/* 11. Footer */}
-      <footer className="border-tectonic-t border-color-border-primary bg-bg-secondary text-text-primary py-16">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-12 items-start">
-            
-            <div className="md:col-span-6 flex flex-col justify-between">
-              <div>
-                <span className="font-display font-extrabold text-3xl tracking-widest block mb-2">SUNLEAF</span>
-                <span className="font-mono text-[10px] tracking-[0.25em] text-text-secondary uppercase block mb-6">Architectural Patrimony</span>
-              </div>
-              <p className="text-text-secondary text-xs max-w-sm leading-relaxed mb-6">
-                Sunleaf is a registered advisory under RERA and international architectural conservation councils. We serve collectors of generational assets.
-              </p>
-              <div className="font-mono text-[9px] text-text-secondary uppercase">
-                © {new Date().getFullYear()} SUNLEAF ADVISORY SERVICES. SECURED SYSTEM.
-              </div>
+      {/* ═══════════════════════════════════════════════════
+          STICKY HEADER
+      ═══════════════════════════════════════════════════ */}
+      <header
+        className="fixed top-0 left-0 right-0 z-50 transition-all duration-500"
+        style={{
+          background: scrollY > 80 || mobileMenuOpen ? "rgba(8,15,26,0.97)" : "transparent",
+          backdropFilter: scrollY > 80 ? "blur(14px)" : "none",
+          borderBottom: scrollY > 80 ? "1px solid rgba(201,169,110,0.18)" : "none",
+        }}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+          {/* Logo */}
+          <a href="#" className="flex flex-col shrink-0" aria-label="Sunleaf Home">
+            <span style={{ ...cinzel, color: gold, fontSize: "1.1rem", fontWeight: 700, letterSpacing: "0.3em" }}>
+              SUNLEAF
+            </span>
+            <span style={{ ...cinzel, color: gold, opacity: 0.5, fontSize: "0.45rem", letterSpacing: "0.3em", textTransform: "uppercase" }}>
+              Royal Heritage Advisory
+            </span>
+          </a>
+
+          {/* Desktop Nav */}
+          <nav className="hidden md:flex items-center gap-8 lg:gap-10" aria-label="Main navigation">
+            {["Philosophy", "Estates", "Services", "Contact"].map((item) => (
+              <a
+                key={item}
+                href={`#${item.toLowerCase()}`}
+                className="royal-nav-link"
+                style={{ color: "rgba(245,240,232,0.85)" }}
+              >
+                {item}
+              </a>
+            ))}
+          </nav>
+
+          {/* Actions */}
+          <div className="flex items-center gap-2 sm:gap-4">
+            <button
+              id="theme-toggle"
+              onClick={toggleTheme}
+              className="p-2 transition-all rounded-full"
+              style={{ color: gold, border: "1px solid rgba(201,169,110,0.3)", minWidth: 36, minHeight: 36 }}
+              aria-label="Toggle colour theme"
+            >
+              {isDarkMode ? (
+                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 17.95a1 1 0 01-1.414-1.414l.707-.707a1 1 0 111.414 1.414l-.707.707zm2.122-14.142a1 1 0 111.414 1.414L7.88 5.93a1 1 0 11-1.414-1.414l.707-.707zM3 10a1 1 0 100-2H2a1 1 0 100 2h1z" clipRule="evenodd" />
+                </svg>
+              ) : (
+                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
+                </svg>
+              )}
+            </button>
+            <a href="#contact" id="nav-request-viewing" className="btn-royal hidden sm:inline-flex" style={{ padding: "0.7rem 1.4rem" }}>
+              Request Viewing
+            </a>
+            {/* Hamburger — mobile only */}
+            <button
+              id="mobile-menu-toggle"
+              className="md:hidden flex flex-col justify-center items-center gap-1.5 p-2"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label="Toggle mobile menu"
+              aria-expanded={mobileMenuOpen}
+              style={{ minWidth: 36, minHeight: 36 }}
+            >
+              <span className="block w-5 h-px transition-all duration-300"
+                style={{ background: gold, transform: mobileMenuOpen ? "rotate(45deg) translateY(6px)" : "none" }} />
+              <span className="block w-5 h-px transition-all duration-300"
+                style={{ background: gold, opacity: mobileMenuOpen ? 0 : 1 }} />
+              <span className="block w-5 h-px transition-all duration-300"
+                style={{ background: gold, transform: mobileMenuOpen ? "rotate(-45deg) translateY(-6px)" : "none" }} />
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Drawer */}
+        <div
+          className="md:hidden transition-all duration-500 overflow-hidden"
+          style={{
+            maxHeight: mobileMenuOpen ? "320px" : "0px",
+            borderTop: mobileMenuOpen ? "1px solid rgba(201,169,110,0.18)" : "none",
+          }}
+        >
+          <nav className="flex flex-col px-6 py-6 gap-6" aria-label="Mobile navigation">
+            {["Philosophy", "Estates", "Services", "Contact"].map((item) => (
+              <a
+                key={item}
+                href={`#${item.toLowerCase()}`}
+                onClick={() => setMobileMenuOpen(false)}
+                style={{ ...cinzel, color: "rgba(245,240,232,0.85)", fontSize: "0.85rem", letterSpacing: "0.25em", textTransform: "uppercase", textDecoration: "none" }}
+              >
+                {item}
+              </a>
+            ))}
+            <a
+              href="#contact"
+              onClick={() => setMobileMenuOpen(false)}
+              className="btn-royal"
+              style={{ textAlign: "center" as const, marginTop: "0.5rem" }}
+            >
+              Request Viewing
+            </a>
+          </nav>
+        </div>
+      </header>
+
+      {/* ═══════════════════════════════════════════════════
+          HERO — CINEMATIC FULL-SCREEN
+      ═══════════════════════════════════════════════════ */}
+      <section
+        ref={heroRef}
+        id="hero"
+        className="relative min-h-screen flex flex-col justify-center overflow-hidden"
+        style={{ background: `linear-gradient(140deg, ${navyDeep} 0%, #14243A 55%, #0A1220 100%)` }}
+        aria-labelledby="hero-heading"
+      >
+        {/* Radial gold glow */}
+        <div className="absolute inset-0 pointer-events-none" aria-hidden="true"
+          style={{ background: "radial-gradient(ellipse 60% 50% at 70% 50%, rgba(201,169,110,0.07) 0%, transparent 70%)" }} />
+
+        {/* Decorative horizontal lines */}
+        <div className="absolute inset-y-0 left-0 w-px opacity-10" aria-hidden="true"
+          style={{ background: `linear-gradient(to bottom, transparent, ${gold}, transparent)` }} />
+        <div className="absolute inset-y-0 right-0 w-px opacity-10" aria-hidden="true"
+          style={{ background: `linear-gradient(to bottom, transparent, ${gold}, transparent)` }} />
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-24 sm:py-32 lg:py-36 w-full grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center relative z-10">
+
+          {/* ── Left: Copy ── */}
+          <div className="flex flex-col justify-center">
+            {/* Eyebrow */}
+            <div className="flex items-center gap-4 mb-10">
+              <div className="w-10 h-px opacity-50" style={{ background: gold }} />
+              <span style={{ ...cinzel, color: gold, fontSize: "0.6rem", letterSpacing: "0.4em", textTransform: "uppercase", opacity: 0.85 }}>
+                Luxury Real-Estate
+              </span>
+              <div className="w-10 h-px opacity-50" style={{ background: gold }} />
             </div>
 
-            <div className="md:col-span-3 font-mono text-[11px] text-text-secondary space-y-3">
-              <span className="text-text-primary font-bold block uppercase mb-1">// REGIONS OF OPERATION</span>
-              <div>India (Alibaug, Goa, Western Ghats)</div>
-              <div>Indonesia (Bali)</div>
-              <div>Australia (Sydney)</div>
-            </div>
+            {/* Title — letter-by-letter, words stay intact */}
+            <h1 id="hero-heading" className="mb-8" aria-label={HERO_TITLE}>
+              {HERO_TITLE.split(" ").map((word, wordIndex) => {
+                // Count letters before this word for consistent transition delays
+                const lettersBeforeWord = HERO_TITLE.split(" ")
+                  .slice(0, wordIndex)
+                  .reduce((acc, w) => acc + w.length + 1, 0);
+                return (
+                  <span
+                    key={wordIndex}
+                    style={{ display: "inline-block", whiteSpace: "nowrap", marginRight: wordIndex < HERO_TITLE.split(" ").length - 1 ? "0.4em" : 0 }}
+                  >
+                    {word.split("").map((char, charIndex) => {
+                      const globalIndex = lettersBeforeWord + charIndex;
+                      return (
+                        <span
+                          key={charIndex}
+                          className={`hero-letter ${heroRevealed ? "revealed" : ""}`}
+                          style={{
+                            ...cinzel,
+                            fontSize: "clamp(2.4rem, 7vw, 5.5rem)",
+                            fontWeight: 700,
+                            color: "#F5F0E8",
+                            lineHeight: 1,
+                            letterSpacing: "0.08em",
+                            transitionDelay: heroRevealed ? `${globalIndex * 0.038}s` : "0s",
+                          }}
+                          aria-hidden="true"
+                        >
+                          {char}
+                        </span>
+                      );
+                    })}
+                  </span>
+                );
+              })}
+            </h1>
 
-            <div className="md:col-span-3 font-mono text-[11px] text-text-secondary space-y-3">
-              <span className="text-text-primary font-bold block uppercase mb-1">// DATA PRIVACY</span>
-              <p className="leading-relaxed">
-                All client registration data is stored in locally protected servers under RSA-4096 encryption. We never share leads or property specs with public advertising agencies.
-              </p>
-              <a href="#about" className="text-accent-rust font-bold hover:underline block mt-4">
-                View Thesis Paper →
+            {/* Gold ornament line */}
+            <div className="mb-8 w-24 h-px line-grow" style={{ background: gold }} />
+
+            {/* Subheadline */}
+            <p className="text-lg leading-relaxed max-w-lg mb-12"
+              style={{ ...cormorant, fontStyle: "italic", color: "rgba(154,165,179,0.95)", fontSize: "1.2rem", lineHeight: 1.75 }}>
+              You aren&apos;t just looking for a house; you&apos;re looking for a legacy. We simplify the search by matching you with properties that offer actual value, not just fancy brochures.
+            </p>
+
+            {/* CTAs */}
+            <div className="flex flex-wrap gap-3 sm:gap-4">
+              <a id="hero-view-estates" href="#estates" className="btn-royal" style={{ padding: "0.85rem 2rem" }}>
+                View Estates
+              </a>
+              <a id="hero-call-now" href="tel:+912269024800" className="btn-royal btn-royal-solid" style={{ padding: "0.85rem 2rem" }}>
+                Call Now
               </a>
             </div>
+          </div>
 
+          {/* ── Right: Image Frame ── */}
+          <div className="flex justify-center lg:justify-end">
+            <div
+              className="royal-img-frame w-full max-w-md"
+              style={{ aspectRatio: "4/5", border: `1px solid rgba(201,169,110,0.2)` }}
+            >
+              <Image
+                src="/sunleaf_hero.png"
+                alt="Architect-designed luxury estate overlooking the coastline"
+                fill
+                priority
+                className="object-cover"
+                style={!prefersReducedMotion ? { transform: `translateY(${scrollY * 0.04}px)` } : undefined}
+              />
+              {/* Gradient overlay */}
+              <div className="absolute inset-0"
+                style={{ background: "linear-gradient(to top, rgba(14,25,41,0.6) 0%, transparent 55%)" }} />
+
+              {/* Estate tag */}
+              <div
+                className="absolute bottom-6 left-6 right-6 p-4"
+                style={{
+                  background: "rgba(8,15,26,0.88)",
+                  backdropFilter: "blur(10px)",
+                  border: "1px solid rgba(201,169,110,0.35)",
+                }}
+              >
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p style={{ ...cinzel, color: gold, fontSize: "0.5rem", letterSpacing: "0.3em", textTransform: "uppercase", opacity: 0.75, marginBottom: "0.25rem" }}>
+                      Estate Registry
+                    </p>
+                    <p style={{ ...cinzel, color: "#F5F0E8", fontSize: "0.8rem" }}>
+                      SL-2026 · Coastal Edition
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p style={{ ...cinzel, color: gold, fontSize: "0.5rem", letterSpacing: "0.3em", textTransform: "uppercase", opacity: 0.75, marginBottom: "0.25rem" }}>
+                      Status
+                    </p>
+                    <p style={{ ...cinzel, color: "#F5F0E8", fontSize: "0.8rem" }}>
+                      Active
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Scroll indicator */}
+        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 scroll-indicator flex flex-col items-center gap-2" aria-hidden="true">
+          <span style={{ ...cinzel, color: gold, fontSize: "0.5rem", letterSpacing: "0.35em", textTransform: "uppercase", opacity: 0.7 }}>
+            Scroll
+          </span>
+          <div className="w-px h-14" style={{ background: `linear-gradient(to bottom, ${gold}, transparent)`, opacity: 0.55 }} />
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════
+          STATS — DARK NAVY STRIP
+      ═══════════════════════════════════════════════════ */}
+      <section
+        id="stats-section"
+        aria-label="Key statistics"
+        style={{ background: navy, borderTop: "1px solid rgba(201,169,110,0.18)", borderBottom: "1px solid rgba(201,169,110,0.18)" }}
+      >
+        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4">
+          {[
+            { label: "Community",        value: `${stats.community}k+`, sub: "Members Worldwide",    roman: "Ⅰ" },
+            { label: "Estates Acquired", value: `${stats.keys}+`,       sub: "Keys Handed Over",     roman: "Ⅱ" },
+            { label: "Industry Honours", value: `${stats.awards}+`,     sub: "Awards & Accolades",   roman: "Ⅲ" },
+            { label: "Client Satisfaction", value: `${stats.satisfaction}%`, sub: "Patron Satisfaction", roman: "Ⅳ" },
+          ].map((s, i) => (
+            <div
+              key={i}
+              className="p-6 sm:p-8 md:p-10 flex flex-col items-center text-center reveal"
+              style={{
+                borderRight: i % 2 === 0 ? "1px solid rgba(201,169,110,0.12)" : "none",
+                borderBottom: i < 2 ? "1px solid rgba(201,169,110,0.12)" : "none",
+                transitionDelay: `${i * 0.12}s`,
+              }}
+            >
+              <span style={{ ...cinzel, color: gold, fontSize: "0.9rem", opacity: 0.3, marginBottom: "0.5rem" }}>{s.roman}</span>
+              <span style={{ ...cinzel, color: "#F5F0E8", fontSize: "clamp(2rem, 4vw, 2.8rem)", fontWeight: 700, lineHeight: 1, marginBottom: "0.4rem" }}>
+                {s.value}
+              </span>
+              <span style={{ ...cinzel, color: gold, fontSize: "0.55rem", letterSpacing: "0.25em", textTransform: "uppercase", marginBottom: "0.25rem" }}>
+                {s.label}
+              </span>
+              <span style={{ ...cormorant, color: "rgba(154,165,179,0.8)", fontSize: "0.85rem" }}>
+                {s.sub}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════
+          PHILOSOPHY
+      ═══════════════════════════════════════════════════ */}
+      <section id="philosophy" className="py-16 sm:py-24 lg:py-28" style={{ background: "var(--bg-primary)" }} aria-labelledby="philosophy-heading">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+
+          {/* Section heading */}
+          <div className="text-center mb-20 reveal">
+            <p style={{ ...cinzel, color: gold, fontSize: "0.6rem", letterSpacing: "0.4em", textTransform: "uppercase", marginBottom: "1rem" }}>
+              Our Philosophy
+            </p>
+            <h2
+              id="philosophy-heading"
+              style={{ ...cinzel, color: "var(--text-primary)", fontSize: "clamp(2rem, 5vw, 3.8rem)", fontWeight: 700, lineHeight: 1.15, marginBottom: "1.5rem" }}
+            >
+              BUILDINGS MUST<br />BELONG TO THE SOIL
+            </h2>
+            <GoldDivider className="max-w-xs mx-auto" />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-20 items-center">
+            {/* Left: quote */}
+            <div className="reveal-left">
+              <blockquote
+                style={{
+                  ...cormorant,
+                  fontStyle: "italic",
+                  color: "var(--text-primary)",
+                  fontSize: "clamp(1.5rem, 3vw, 2.2rem)",
+                  lineHeight: 1.6,
+                  paddingLeft: "2rem",
+                  borderLeft: `2px solid ${gold}`,
+                  marginBottom: "2rem",
+                }}
+              >
+                "Tectonic integrity is not decoration. It is the raw resolution of gravity, material sourcing, and localized thermal dynamics."
+              </blockquote>
+              <div className="flex items-center gap-4 mt-2">
+                <div className="w-12 h-px" style={{ background: gold, opacity: 0.6 }} />
+                <span style={{ ...cinzel, color: gold, fontSize: "0.6rem", letterSpacing: "0.25em", textTransform: "uppercase" }}>
+                  Sunleaf Mandate
+                </span>
+              </div>
+            </div>
+
+            {/* Right: detail */}
+            <div className="reveal-right space-y-5">
+              <p style={{ ...cormorant, color: "var(--text-secondary)", fontSize: "1.1rem", lineHeight: 1.75 }}>
+                Most brokerages list structures by square feet and transaction volume. Sunleaf lists works by tectonic intent — from basalt stone and laterite block to rammed earth and old-growth timber.
+              </p>
+              <p style={{ ...cormorant, color: "var(--text-secondary)", fontSize: "1rem", lineHeight: 1.8 }}>
+                By restricting our focus to architect-designed homes, we ensure our clients acquire properties that appreciate as both structural real estate and cultural artifacts.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
+                {[
+                  { n: "A.", title: "Twelve-Estate Limit",  desc: "Thorough engineering on every file" },
+                  { n: "B.", title: "Material Provenance",  desc: "Stone and timber tracked to origin" },
+                  { n: "C.", title: "Blueprint Protection", desc: "Architectural integrity preserved" },
+                  { n: "D.", title: "Microclimate Vetting", desc: "Passive cooling verified by CFD" },
+                ].map((item) => (
+                  <div key={item.n} className="flex gap-3">
+                    <span style={{ ...cinzel, color: gold, fontWeight: 700, fontSize: "0.85rem", marginTop: "0.1rem", flexShrink: 0 }}>{item.n}</span>
+                    <div>
+                      <h4 style={{ ...cinzel, color: "var(--text-primary)", fontSize: "0.75rem", fontWeight: 600, marginBottom: "0.25rem" }}>{item.title}</h4>
+                      <p style={{ ...cormorant, color: "var(--text-secondary)", fontSize: "0.85rem" }}>{item.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════
+          ESTATES GRID
+      ═══════════════════════════════════════════════════ */}
+      <section id="estates" className="py-16 sm:py-24 lg:py-28" style={{ background: "var(--bg-secondary)" }} aria-labelledby="estates-heading">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
+            <div className="reveal">
+              <p style={{ ...cinzel, color: gold, fontSize: "0.6rem", letterSpacing: "0.4em", textTransform: "uppercase", marginBottom: "0.75rem" }}>
+                The Imperial Register
+              </p>
+              <h2
+                id="estates-heading"
+                style={{ ...cinzel, color: "var(--text-primary)", fontSize: "clamp(2rem, 5vw, 3.8rem)", fontWeight: 700, lineHeight: 1.15 }}
+              >
+                THE ACTIVE<br />LEDGER
+              </h2>
+            </div>
+            <p
+              className="max-w-xs reveal-right"
+              style={{ ...cormorant, fontStyle: "italic", color: "var(--text-secondary)", fontSize: "1.1rem", lineHeight: 1.7 }}
+            >
+              Four active representations. Private viewings require a non-disclosure engagement.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+            {properties.map((prop, idx) => (
+              <article
+                key={prop.id}
+                id={`estate-${prop.id}`}
+                className="estate-card reveal"
+                style={{
+                  border: "1px solid rgba(201,169,110,0.22)",
+                  background: "var(--bg-primary)",
+                  transitionDelay: `${idx * 0.1}s`,
+                }}
+              >
+                {/* Image */}
+                <div className="royal-img-frame" style={{ aspectRatio: "16/10", width: "100%" }}>
+                  <Image src={prop.image} alt={prop.name} fill className="object-cover" />
+                  <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(14,25,41,0.45) 0%, transparent 55%)" }} />
+                  <div
+                    className="absolute top-4 left-4 px-3 py-1.5"
+                    style={{ background: "rgba(8,15,26,0.78)", backdropFilter: "blur(6px)", border: "1px solid rgba(201,169,110,0.4)" }}
+                  >
+                    <span style={{ ...cinzel, color: gold, fontSize: "0.5rem", letterSpacing: "0.2em", textTransform: "uppercase" }}>
+                      Active Listing
+                    </span>
+                  </div>
+                </div>
+
+                {/* Body */}
+                <div className="p-5 sm:p-8">
+                  <div className="flex justify-between items-start mb-2">
+                    <span style={{ ...cinzel, color: gold, fontSize: "0.6rem", letterSpacing: "0.18em", textTransform: "uppercase" }}>
+                      {prop.location}
+                    </span>
+                    <span style={{ ...cinzel, color: "var(--text-primary)", fontSize: "0.85rem", fontWeight: 600 }}>
+                      {prop.price}
+                    </span>
+                  </div>
+
+                  <h3 style={{ ...cinzel, color: "var(--text-primary)", fontSize: "clamp(1.2rem, 2.5vw, 1.6rem)", fontWeight: 700, marginBottom: "0.75rem" }}>
+                    {prop.name}
+                  </h3>
+
+                  <GoldDivider className="mb-5 opacity-60" />
+
+                  <p style={{ ...cormorant, color: "var(--text-secondary)", fontSize: "1rem", lineHeight: 1.75, marginBottom: "1.5rem" }}>
+                    {prop.detail}
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-3 mb-6">
+                    {[
+                      { label: "Architect", value: prop.architect },
+                      { label: "Fabric",    value: prop.materials.split(",")[0] },
+                      { label: "Climate",   value: prop.microclimate.split(",")[0] },
+                      { label: "Solar",     value: prop.solar.split(",")[0] },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="pb-2" style={{ borderBottom: "1px solid rgba(201,169,110,0.12)" }}>
+                        <span style={{ ...cinzel, color: gold, fontSize: "0.5rem", letterSpacing: "0.2em", textTransform: "uppercase", display: "block", marginBottom: "0.2rem" }}>
+                          {label}
+                        </span>
+                        <span style={{ ...cormorant, color: "var(--text-primary)", fontSize: "0.9rem" }}>{value}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <span style={{ ...cinzel, color: "var(--text-secondary)", fontSize: "0.6rem", letterSpacing: "0.12em" }}>
+                      {prop.specs}
+                    </span>
+                    <button
+                      id={`examine-${prop.id}`}
+                      onClick={() => setSelectedProperty(prop)}
+                      style={{ ...cinzel, color: gold, fontSize: "0.65rem", letterSpacing: "0.12em", background: "none", border: "none", cursor: "pointer", padding: 0 }}
+                      className="hover:underline transition-all"
+                    >
+                      Examine Blueprint →
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════
+          SERVICES — ROMAN PILLARS
+      ═══════════════════════════════════════════════════ */}
+      <section id="services" className="py-16 sm:py-24 lg:py-28" style={{ background: "var(--bg-primary)" }} aria-labelledby="services-heading">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+
+          <div className="text-center mb-20 reveal">
+            <p style={{ ...cinzel, color: gold, fontSize: "0.6rem", letterSpacing: "0.4em", textTransform: "uppercase", marginBottom: "1rem" }}>
+              Our Advisory Charter
+            </p>
+            <h2
+              id="services-heading"
+              style={{ ...cinzel, color: "var(--text-primary)", fontSize: "clamp(2rem, 5vw, 3.8rem)", fontWeight: 700, marginBottom: "1.5rem" }}
+            >
+              STRUCTURAL SERVICES
+            </h2>
+            <GoldDivider className="max-w-xs mx-auto" />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {[
+              { roman: "Ⅰ",  title: "Private Procurement",   desc: "Private sourcing of land and architect-led estates. We bypass public listing databases entirely to find you what the market never shows." },
+              { roman: "Ⅱ",  title: "Portfolio Advisory",    desc: "Portfolio structuring for family offices. We evaluate structural lifespan, resale security, and long-term material maintenance cycles." },
+              { roman: "Ⅲ",  title: "Bespoke Transactions",  desc: "Full handling of foreign ownership structures, engineering audits, local authority permits, and NDA-protected acquisition strategy." },
+            ].map((svc, i) => (
+              <div
+                key={i}
+                className="relative p-6 sm:p-10 reveal"
+                style={{
+                  border: "1px solid rgba(201,169,110,0.2)",
+                  background: "var(--bg-secondary)",
+                  transitionDelay: `${i * 0.15}s`,
+                }}
+              >
+                {/* Giant decorative numeral */}
+                <div
+                  className="absolute top-4 right-6 select-none pointer-events-none"
+                  style={{ ...cinzel, color: gold, fontSize: "5rem", fontWeight: 700, opacity: 0.06, lineHeight: 1 }}
+                  aria-hidden="true"
+                >
+                  {svc.roman}
+                </div>
+
+                <span style={{ ...cinzel, color: gold, fontSize: "0.75rem", letterSpacing: "0.1em", display: "block", marginBottom: "1.5rem" }}>
+                  {svc.roman}
+                </span>
+                <h3 style={{ ...cinzel, color: "var(--text-primary)", fontSize: "1.1rem", fontWeight: 700, marginBottom: "1rem" }}>
+                  {svc.title}
+                </h3>
+                <GoldDivider className="mb-4 opacity-50" />
+                <p style={{ ...cormorant, color: "var(--text-secondary)", fontSize: "1rem", lineHeight: 1.8 }}>
+                  {svc.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════
+          TESTIMONIALS — DARK NAVY
+      ═══════════════════════════════════════════════════ */}
+      <section className="py-16 sm:py-24 lg:py-28" style={{ background: navy }} aria-labelledby="testimonials-heading">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+
+          <div className="text-center mb-16 reveal">
+            <p style={{ ...cinzel, color: gold, fontSize: "0.6rem", letterSpacing: "0.4em", textTransform: "uppercase", marginBottom: "1rem" }}>
+              Patron Journal
+            </p>
+            <h2
+              id="testimonials-heading"
+              style={{ ...cinzel, color: "#F5F0E8", fontSize: "clamp(2rem, 5vw, 3.5rem)", fontWeight: 700, marginBottom: "1.5rem" }}
+            >
+              ESTEEMED<br />CORRESPONDENCE
+            </h2>
+            <GoldDivider className="max-w-xs mx-auto" />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {[
+              { quote: "Sunleaf reviewed the rammed earth density before we bought. They focus on engineering, not sales talk.", name: "Devendra K.", title: "Founder, Kalpataru Tech" },
+              { quote: "They found us a villa in Bali that is a liveable sculpture. They understand architectural shadow lines.", name: "Ananya R.",   title: "Principal Partner, ARC Partners" },
+              { quote: "Their material provenance ledger verified the timber origin. They operate like structural curators.",    name: "Julian S.",   title: "Director, The Sonder Group" },
+            ].map((t, i) => (
+              <div
+                key={i}
+                className="p-5 sm:p-8 reveal"
+                style={{ border: "1px solid rgba(201,169,110,0.2)", transitionDelay: `${i * 0.12}s` }}
+              >
+                {/* Opening quote mark */}
+                <div style={{ ...cinzel, color: gold, fontSize: "3rem", lineHeight: 0.8, opacity: 0.35, marginBottom: "1rem" }} aria-hidden="true">
+                  ❝
+                </div>
+                <p style={{ ...cormorant, fontStyle: "italic", color: "rgba(201,169,110,0.92)", fontSize: "1.15rem", lineHeight: 1.75, marginBottom: "2rem" }}>
+                  {t.quote}
+                </p>
+                <div style={{ borderTop: "1px solid rgba(201,169,110,0.18)", paddingTop: "1.25rem" }}>
+                  <p style={{ ...cinzel, color: "#F5F0E8", fontSize: "0.75rem", fontWeight: 600 }}>{t.name}</p>
+                  <p style={{ ...cinzel, color: "rgba(201,169,110,0.55)", fontSize: "0.55rem", letterSpacing: "0.2em", textTransform: "uppercase", marginTop: "0.25rem" }}>
+                    {t.title}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════
+          FAQ — ACCORDION
+      ═══════════════════════════════════════════════════ */}
+      <section id="faq" className="py-16 sm:py-24 lg:py-28" style={{ background: "var(--bg-primary)" }} aria-labelledby="faq-heading">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6">
+
+          <div className="text-center mb-16 reveal">
+            <p style={{ ...cinzel, color: gold, fontSize: "0.6rem", letterSpacing: "0.4em", textTransform: "uppercase", marginBottom: "1rem" }}>
+              Inquiries &amp; Advisory
+            </p>
+            <h2
+              id="faq-heading"
+              style={{ ...cinzel, color: "var(--text-primary)", fontSize: "clamp(2rem, 5vw, 3.5rem)", fontWeight: 700, marginBottom: "1.5rem" }}
+            >
+              FREQUENTLY<br />ASKED
+            </h2>
+            <GoldDivider className="max-w-xs mx-auto" />
+          </div>
+
+          <div className="reveal">
+            {faqs.map((faq, i) => (
+              <div key={i} className="faq-item">
+                <button
+                  id={`faq-btn-${i}`}
+                  onClick={() => setActiveFaqIndex(activeFaqIndex === i ? null : i)}
+                  className="w-full flex items-center justify-between py-6 text-left transition-colors"
+                  style={{ ...cinzel, color: activeFaqIndex === i ? gold : "var(--text-primary)", background: "none", border: "none", cursor: "pointer" }}
+                  aria-expanded={activeFaqIndex === i}
+                  aria-controls={`faq-content-${i}`}
+                >
+                  <span style={{ fontSize: "0.8rem", fontWeight: 500, letterSpacing: "0.05em", paddingRight: "2rem" }}>
+                    {faq.q}
+                  </span>
+                  <svg
+                    className="shrink-0 w-4 h-4 transition-transform duration-300"
+                    style={{ color: gold, transform: activeFaqIndex === i ? "rotate(180deg)" : "rotate(0deg)" }}
+                    fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+                <div
+                  id={`faq-content-${i}`}
+                  className={`faq-content ${activeFaqIndex === i ? "open" : ""}`}
+                  aria-hidden={activeFaqIndex !== i}
+                >
+                  <p style={{ ...cormorant, color: "var(--text-secondary)", fontSize: "1.05rem", lineHeight: 1.8, paddingBottom: "1.5rem" }}>
+                    {faq.a}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════
+          CONTACT — SPLIT LAYOUT
+      ═══════════════════════════════════════════════════ */}
+      <section id="contact" className="py-16 sm:py-24 lg:py-28" style={{ background: "var(--bg-secondary)" }} aria-labelledby="contact-heading">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+
+          <div className="text-center mb-16 reveal">
+            <p style={{ ...cinzel, color: gold, fontSize: "0.6rem", letterSpacing: "0.4em", textTransform: "uppercase", marginBottom: "1rem" }}>
+              Request an Invitation
+            </p>
+            <h2
+              id="contact-heading"
+              style={{ ...cinzel, color: "var(--text-primary)", fontSize: "clamp(2rem, 5vw, 3.8rem)", fontWeight: 700, marginBottom: "1.5rem" }}
+            >
+              GET IN TOUCH
+            </h2>
+            <GoldDivider className="max-w-xs mx-auto" />
+          </div>
+
+          <div
+            className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 p-5 sm:p-10 md:p-16"
+            style={{ border: "1px solid rgba(201,169,110,0.22)", background: "var(--bg-primary)" }}
+          >
+            {/* Left: Address */}
+            <div className="reveal-left">
+              <p style={{ ...cormorant, fontStyle: "italic", color: "var(--text-secondary)", fontSize: "1.15rem", lineHeight: 1.8, marginBottom: "2.5rem" }}>
+                Register your interest below under confidentiality agreement. We will send the physical monograph and full engineering files within 48 hours.
+              </p>
+
+              <div className="space-y-6">
+                {[
+                  { label: "Mumbai Chancery",       value: "Level 4, The Basalt Block, Worli, Mumbai" },
+                  { label: "Direct Telephone",       value: "+91 22 6902 4800", href: "tel:+912269024800" },
+                  { label: "Secure Correspondence",  value: "communications@sunleaf.advisory",         href: "mailto:communications@sunleaf.advisory" },
+                ].map(({ label, value, href }) => (
+                  <div key={label}>
+                    <p style={{ ...cinzel, color: gold, fontSize: "0.55rem", letterSpacing: "0.3em", textTransform: "uppercase", marginBottom: "0.3rem" }}>
+                      {label}
+                    </p>
+                    {href ? (
+                      <a href={href} style={{ ...cinzel, color: "var(--text-primary)", fontSize: "0.85rem" }} className="hover:underline transition-all">
+                        {value}
+                      </a>
+                    ) : (
+                      <p style={{ ...cinzel, color: "var(--text-primary)", fontSize: "0.85rem" }}>{value}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right: Form */}
+            <div className="reveal-right">
+              {isSubmitted ? (
+                <div
+                  className="h-full flex flex-col items-center justify-center text-center p-10"
+                  style={{ border: "1px solid rgba(201,169,110,0.3)" }}
+                >
+                  <div style={{ color: gold, marginBottom: "1.5rem" }}>
+                    <svg width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                  </div>
+                  <RoyalCrest size={40} />
+                  <h3 style={{ ...cinzel, color: "var(--text-primary)", fontSize: "1.2rem", fontWeight: 700, marginTop: "1.5rem", marginBottom: "0.75rem" }}>
+                    Invitation Received
+                  </h3>
+                  <p style={{ ...cormorant, color: "var(--text-secondary)", fontSize: "1rem", lineHeight: 1.7 }}>
+                    Welcome, {clientName}. We shall be in touch within 2 hours on your registered line.
+                  </p>
+                </div>
+              ) : (
+                <form
+                  id="contact-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setIsSubmitted(true);
+                    setTimeout(() => { setIsSubmitted(false); setClientName(""); }, 7000);
+                  }}
+                  className="space-y-6"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <div>
+                      <label htmlFor="patron-name" style={{ ...cinzel, color: gold, fontSize: "0.55rem", letterSpacing: "0.3em", textTransform: "uppercase", display: "block", marginBottom: "0.5rem" }}>
+                        Ⅰ. Patron Name *
+                      </label>
+                      <input
+                        id="patron-name"
+                        type="text"
+                        required
+                        value={clientName}
+                        onChange={(e) => setClientName(e.target.value)}
+                        placeholder="Full Name"
+                        style={{ ...cormorant, background: "var(--bg-secondary)", color: "var(--text-primary)", border: "1px solid rgba(201,169,110,0.3)", padding: "0.75rem 1rem", width: "100%", fontSize: "1rem" }}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="patron-phone" style={{ ...cinzel, color: gold, fontSize: "0.55rem", letterSpacing: "0.3em", textTransform: "uppercase", display: "block", marginBottom: "0.5rem" }}>
+                        Ⅱ. Telephone *
+                      </label>
+                      <input
+                        id="patron-phone"
+                        type="tel"
+                        required
+                        placeholder="+91 XXXXX XXXXX"
+                        style={{ ...cormorant, background: "var(--bg-secondary)", color: "var(--text-primary)", border: "1px solid rgba(201,169,110,0.3)", padding: "0.75rem 1rem", width: "100%", fontSize: "1rem" }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="estate-interest" style={{ ...cinzel, color: gold, fontSize: "0.55rem", letterSpacing: "0.3em", textTransform: "uppercase", display: "block", marginBottom: "0.5rem" }}>
+                      Ⅲ. Estate of Interest
+                    </label>
+                    <select
+                      id="estate-interest"
+                      style={{ ...cormorant, background: "var(--bg-secondary)", color: "var(--text-primary)", border: "1px solid rgba(201,169,110,0.3)", padding: "0.75rem 1rem", width: "100%", fontSize: "1rem" }}
+                    >
+                      <option value="">Undecided / Custom Sourcing</option>
+                      {properties.map((p) => (
+                        <option key={p.id} value={p.id}>{p.name} — {p.location}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="architectural-intent" style={{ ...cinzel, color: gold, fontSize: "0.55rem", letterSpacing: "0.3em", textTransform: "uppercase", display: "block", marginBottom: "0.5rem" }}>
+                      Ⅳ. Architectural Intent
+                    </label>
+                    <textarea
+                      id="architectural-intent"
+                      rows={4}
+                      placeholder="Describe your vision, requirements, and preferred locations..."
+                      style={{ ...cormorant, background: "var(--bg-secondary)", color: "var(--text-primary)", border: "1px solid rgba(201,169,110,0.3)", padding: "0.75rem 1rem", width: "100%", fontSize: "1rem", resize: "none" }}
+                    />
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <input
+                      id="nda-consent"
+                      type="checkbox"
+                      required
+                      style={{ marginTop: "0.25rem", accentColor: gold }}
+                    />
+                    <label htmlFor="nda-consent" style={{ ...cinzel, color: "var(--text-secondary)", fontSize: "0.65rem", lineHeight: 1.7 }}>
+                      I request an invitation under strict non-disclosure agreement
+                    </label>
+                  </div>
+
+                  <button type="submit" id="contact-submit" className="btn-royal w-full">
+                    Submit Advisory Request
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════
+          FOOTER
+      ═══════════════════════════════════════════════════ */}
+      <footer style={{ background: navyDeep, borderTop: "1px solid rgba(201,169,110,0.18)", paddingTop: "4rem", paddingBottom: "3rem" }}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="flex flex-col md:flex-row justify-between items-start gap-12 mb-12">
+
+            {/* Brand */}
+            <div style={{ maxWidth: "24rem" }}>
+              <div className="flex items-center gap-3 mb-4">
+                <RoyalCrest size={44} />
+                <div>
+                  <div style={{ ...cinzel, color: gold, fontSize: "1.4rem", fontWeight: 700, letterSpacing: "0.3em", lineHeight: 1 }}>
+                    SUNLEAF
+                  </div>
+                  <div style={{ ...cinzel, color: "rgba(201,169,110,0.5)", fontSize: "0.48rem", letterSpacing: "0.3em", textTransform: "uppercase", marginTop: "0.25rem" }}>
+                    Royal Heritage Advisory
+                  </div>
+                </div>
+              </div>
+              <p style={{ ...cormorant, color: "rgba(245,240,232,0.45)", fontSize: "0.95rem", lineHeight: 1.8 }}>
+                A registered advisory serving collectors of generational architectural assets. RERA compliant and internationally recognised.
+              </p>
+            </div>
+
+            {/* Links */}
+            <div className="grid grid-cols-2 gap-8 sm:gap-14">
+              <div>
+                <h4 style={{ ...cinzel, color: gold, fontSize: "0.55rem", letterSpacing: "0.3em", textTransform: "uppercase", marginBottom: "1.25rem" }}>
+                  Navigation
+                </h4>
+                <div className="space-y-3">
+                  {["Philosophy", "Estates", "Services", "Contact"].map((l) => (
+                    <a
+                      key={l}
+                      href={`#${l.toLowerCase()}`}
+                      style={{ ...cormorant, color: "rgba(245,240,232,0.45)", fontSize: "0.95rem", display: "block" }}
+                      className="hover:underline transition-all"
+                    >
+                      {l}
+                    </a>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <h4 style={{ ...cinzel, color: gold, fontSize: "0.55rem", letterSpacing: "0.3em", textTransform: "uppercase", marginBottom: "1.25rem" }}>
+                  Regions
+                </h4>
+                <div className="space-y-3">
+                  {["India — Alibaug, Goa", "Indonesia — Bali", "Australia — Sydney"].map((r) => (
+                    <p key={r} style={{ ...cormorant, color: "rgba(245,240,232,0.45)", fontSize: "0.95rem" }}>
+                      {r}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <GoldDivider />
+
+          <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mt-8">
+            <p style={{ ...cinzel, color: "rgba(201,169,110,0.38)", fontSize: "0.55rem", letterSpacing: "0.2em", textTransform: "uppercase" }}>
+              © {new Date().getFullYear()} Sunleaf Heritage Advisory. All Rights Reserved.
+            </p>
+            <p style={{ ...cinzel, color: "rgba(201,169,110,0.38)", fontSize: "0.55rem", letterSpacing: "0.2em", textTransform: "uppercase" }}>
+              Confidentiality Deed Active
+            </p>
           </div>
         </div>
       </footer>
 
+      {/* ═══════════════════════════════════════════════════
+          PROPERTY BLUEPRINT MODAL
+      ═══════════════════════════════════════════════════ */}
+      {selectedProperty && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-6"
+          style={{ background: "rgba(8,15,26,0.92)", backdropFilter: "blur(16px)" }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-title"
+          onClick={(e) => { if (e.target === e.currentTarget) setSelectedProperty(null); }}
+        >
+          <div
+            className="w-full max-w-2xl"
+            style={{
+              background: "var(--bg-primary)",
+              border: "1px solid rgba(201,169,110,0.3)",
+              maxHeight: "90vh",
+              overflowY: "auto",
+              padding: "clamp(2rem, 5vw, 3.5rem)",
+              position: "relative",
+            }}
+          >
+            {/* Close */}
+            <button
+              id="modal-close"
+              onClick={() => setSelectedProperty(null)}
+              className="absolute top-5 right-5 flex items-center justify-center w-8 h-8 rounded-full transition-all"
+              style={{ color: gold, border: "1px solid rgba(201,169,110,0.3)", background: "none", cursor: "pointer" }}
+              aria-label="Close modal"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+
+            {/* Header */}
+            <p style={{ ...cinzel, color: gold, fontSize: "0.55rem", letterSpacing: "0.3em", textTransform: "uppercase", marginBottom: "0.5rem" }}>
+              {selectedProperty.location}
+            </p>
+            <h3 id="modal-title" style={{ ...cinzel, color: "var(--text-primary)", fontSize: "clamp(1.4rem, 3vw, 2rem)", fontWeight: 700, marginBottom: "0.25rem" }}>
+              {selectedProperty.name}
+            </h3>
+            <GoldDivider className="my-6" />
+
+            {/* Price row */}
+            <div className="flex justify-between mb-6">
+              <div>
+                <p style={{ ...cinzel, color: gold, fontSize: "0.5rem", letterSpacing: "0.3em", textTransform: "uppercase", marginBottom: "0.3rem" }}>Asking Price</p>
+                <p style={{ ...cinzel, color: "var(--text-primary)", fontSize: "1.2rem", fontWeight: 700 }}>{selectedProperty.price}</p>
+              </div>
+              <div className="text-right">
+                <p style={{ ...cinzel, color: gold, fontSize: "0.5rem", letterSpacing: "0.3em", textTransform: "uppercase", marginBottom: "0.3rem" }}>Register</p>
+                <p style={{ ...cinzel, color: "var(--text-primary)", fontSize: "0.75rem" }}>{selectedProperty.specs}</p>
+              </div>
+            </div>
+
+            {/* Data table */}
+            <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "2rem" }}>
+              <tbody>
+                {[
+                  ["Architect",       selectedProperty.architect],
+                  ["Coordinates",    selectedProperty.coordinates],
+                  ["Tectonic Fabric", selectedProperty.materials],
+                  ["Microclimate",   selectedProperty.microclimate],
+                  ["Solar Geometry", selectedProperty.solar],
+                ].map(([label, value]) => (
+                  <tr key={label} style={{ borderBottom: "1px solid rgba(201,169,110,0.12)" }}>
+                    <th style={{ ...cinzel, color: gold, fontSize: "0.5rem", letterSpacing: "0.2em", textTransform: "uppercase", textAlign: "left", padding: "0.75rem 0", width: "35%" }}>
+                      {label}
+                    </th>
+                    <td style={{ ...cormorant, color: "var(--text-primary)", fontSize: "0.95rem", padding: "0.75rem 0" }}>
+                      {value}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {/* Description */}
+            <p style={{ ...cormorant, color: "var(--text-secondary)", fontSize: "1.05rem", lineHeight: 1.8, marginBottom: "2rem" }}>
+              {selectedProperty.detail} This residence exemplifies localized sustainable design, prioritizing raw textures, seismic-stabilized plinths, and natural cooling cycles for generational longevity.
+            </p>
+
+            {/* Actions */}
+            <div className="flex flex-col sm:flex-row gap-4">
+              <a
+                id="modal-request-viewing"
+                href="#contact"
+                onClick={() => setSelectedProperty(null)}
+                className="btn-royal btn-royal-solid"
+                style={{ flex: 1, textAlign: "center" as const }}
+              >
+                Request Viewing
+              </a>
+              <button
+                id="modal-close-btn"
+                onClick={() => setSelectedProperty(null)}
+                className="btn-royal"
+                style={{ flex: 1 }}
+              >
+                Close Blueprint
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

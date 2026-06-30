@@ -1,33 +1,49 @@
 import type { Metadata } from "next";
-import { Syne, Plus_Jakarta_Sans, Space_Mono } from "next/font/google";
+import { Cinzel, Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const syne = Syne({
-  variable: "--font-syne",
+const cinzel = Cinzel({
+  variable: "--font-cinzel",
   subsets: ["latin"],
-  weight: ["700", "800"],
+  weight: ["400", "500", "600", "700", "800", "900"],
+  display: "swap",
 });
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+const cormorant = Cormorant_Garamond({
+  variable: "--font-cormorant",
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  display: "swap",
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-sans",
   subsets: ["latin"],
   weight: ["300", "400", "500", "600", "700"],
-});
-
-const spaceMono = Space_Mono({
-  variable: "--font-mono",
-  subsets: ["latin"],
-  weight: ["400", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Sunleaf | Architect-Led Estates & Penthouses",
-  description: "A private boutique property consultancy representing architecturally significant residences and raw land across India, Bali, Thailand, and Australia. Built for generational collectors.",
-  keywords: ["Sunleaf", "Architect-led real estate", "Boutique property consultancy India", "Luxury villas Bali", "Architectural estates Lonavala", "Luxury penthouses Worli Mumbai"],
-  authors: [{ name: "Sunleaf Design Studio" }],
+  title: "Sunleaf | Crafted Legacies — Royal Heritage Advisory",
+  description:
+    "You aren't just looking for a house; you're looking for a legacy. Sunleaf matches you with architect-designed estates that offer actual value — not just fancy brochures.",
+  keywords: [
+    "Sunleaf",
+    "Luxury Real-Estate",
+    "Crafted Legacies",
+    "Royal Heritage Advisory",
+    "Architect-led real estate",
+    "Boutique property consultancy India",
+    "Luxury villas Bali",
+    "Architectural estates Lonavala",
+    "Luxury penthouses Worli Mumbai",
+  ],
+  authors: [{ name: "Sunleaf Heritage Advisory" }],
   openGraph: {
-    title: "Sunleaf | Architect-Led Estates & Penthouses",
-    description: "A private boutique property consultancy representing architecturally significant residences and raw land across India, Bali, Thailand, and Australia.",
+    title: "Sunleaf | Crafted Legacies — Royal Heritage Advisory",
+    description:
+      "You aren't just looking for a house; you're looking for a legacy. We match you with architect-designed estates that offer actual value.",
     type: "website",
   },
 };
@@ -40,10 +56,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${syne.variable} ${plusJakartaSans.variable} ${spaceMono.variable} h-full antialiased`}
+      className={`${cinzel.variable} ${cormorant.variable} ${plusJakarta.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
 }
-
